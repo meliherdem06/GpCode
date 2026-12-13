@@ -31,6 +31,8 @@
       text-align: center;
     }
     button,
+    textarea,
+    select,
     input {
       font: inherit;
       border-radius: 9px;
@@ -99,13 +101,63 @@
       border-top: 1px solid #364149;
       margin: 20px 0;
     }
+    #cx {
+      position: absolute;
+      inset: 0 0 0 290px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-width: 980px;
+      margin: auto;
+    }
+    [hidden],
+    #cx[hidden] {
+      display: none !important;
+    }
+    #log {
+      flex: 1;
+      overflow: auto;
+    }
+    #log article {
+      padding: 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.6;
+    }
+    #log .mine {
+      background: #203a36;
+      border-radius: 12px;
+    }
+    #limits {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+    progress {
+      accent-color: #72e6c3;
+      display: block;
+    }
+    #cx header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #cx header button {
+      width: auto;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 70px;
+    }
   </style>
   <aside>
     <h2><b>⌘</b> GpCode</h2>
     <button id="add" class="primary">＋ Hesap ekle</button>
     <nav></nav>
     <section hidden>
-      <button id="edit">Model ve limiti düzenle</button>
+      <button id="mode" class="primary">Codex aç</button
+      ><button id="edit">Profil ve web limiti</button>
       <button id="reload">ChatGPT ana sayfasını aç</button>
     </section>
     <form hidden>
@@ -131,10 +183,21 @@
       <button type="button" id="remove">Yerel oturumu sil</button>
     </form>
     <p>
-      ⌘1 – ⌘9 ile hesap değiştir. Modeli ChatGPT menüsünden seç. Buradaki model
-      ve limit bilgilerini sen güncellersin.
+      ⌘1 – ⌘9 ile hesap değiştir. Web modunda modeli ChatGPT menüsünden seç. Web
+      modeli ve limit bilgilerini sen güncellersin.
     </p>
   </aside>
+  <div id="cx" hidden>
+    <header>
+      <b>Codex</b><span id="account"></span><button id="refresh">Yenile</button>
+    </header>
+    <button id="login">ChatGPT ile Codex’e bağlan</button>
+    <div id="limits"></div>
+    <select id="models" aria-label="Codex modeli"></select>
+    <div id="log"></div>
+    <textarea id="prompt" placeholder="Mesaj yaz…   ⌘ Enter"></textarea>
+    <button id="send" class="primary">Gönder</button>
+  </div>
   <main>
     <h1>İlk hesabını ekle</h1>
     <p>

@@ -1,0 +1,238 @@
+const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const readline = require("node:readline");
+function windows(result) {
+  const all = result.rateLimitsByLimitId;
+  const limits =
+    all && Object.keys(all).length ? Object.values(all) : [result.rateLimits];
+  return limits.filter(Boolean).flatMap((l) =>
+    ["primary", "secondary", "individualLimit"].flatMap((k) => {
+      const w = l[k];
+      if (!w) return [];
+      const n =
+        w.remainingPercent ??
+        (Number.isFinite(w.usedPercent) ? 100 - w.usedPercent : null);
+      if (!Number.isFinite(n)) return [];
+      return [
+        {
+          name: l.limitName || l.limitId || "Codex",
+          minutes: w.windowDurationMins,
+          remaining: Math.max(0, Math.min(100, n)),
+          reset: w.resetsAt ? w.resetsAt * 1000 : null,
+        },
+      ];
+    }),
+  );
+}
+class Client {
+  pending = new Map();
+  seq = 0;
+  thread = null;
+  timer = null;
+  state = {
+    models: [],
+    limits: [],
+    messages: [],
+    busy: false,
+    status: "Bağlanıyor…",
+  };
+  constructor(home, notify, launch = spawn) {
+    this.notify = notify;
+    const cwd = path.join(home, "empty");
+    fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
+    const env = {
+      ...process.env,
+      CODEX_HOME: home,
+      PATH:
+        process.env.PATH +
+        ":/opt/homebrew/bin:/usr/local/bin:/Applications/Codex.app/Contents/Resources",
+    };
+    for (const k of ["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"])
+      delete env[k];
+    const child = (this.child = launch(
+      "codex",
+      [
+        "app-server",
+        "-c",
+        "features.shell_tool=false",
+        "-c",
+        'cli_auth_credentials_store="file"',
+      ],
+      { cwd, env, stdio: ["pipe", "pipe", "ignore"] },
+    ));
+    child.once("error", () => this.fail("Codex CLI bulunamadı."));
+    child.once("exit", () => this.fail("Codex kapandı."));
+    child.stdin.on("error", () => this.fail("Codex bağlantısı kesildi."));
+    readline.createInterface({ input: child.stdout }).on("line", (line) => {
+      let m;
+      try {
+        m = JSON.parse(line);
+      } catch {
+        return;
+      }
+      if (m.method && m.id != null)
+        return this.write({
+          id: m.id,
+          error: { code: -32601, message: "Unsupported" },
+        });
+      if (m.id != null) return this.pending.get(m.id)?.(m);
+      this.event(m);
+    });
+    this.ready = this.start().catch(() => {
+      if (!this.dead) this.fail("Codex başlatılamadı.");
+    });
+  }
+  write(v) {
+    this.child.stdin.write(JSON.stringify(v) + "\n");
+  }
+  rpc(method, params) {
+    if (this.dead) return Promise.reject(Error("closed"));
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => finish({ error: true }), 30000);
+      const finish = (m) => {
+        clearTimeout(timeout);
+        this.pending.delete(id);
+        m.error ? reject(Error(method)) : resolve(m.result);
+      };
+      this.pending.set(id, finish);
+      this.write({ id, method, params });
+    });
+  }
+  fail(status) {
+    if (this.dead) return;
+    this.dead = true;
+    clearTimeout(this.debounce);
+    clearInterval(this.timer);
+    for (const finish of this.pending.values()) finish({ error: true });
+    this.child.kill();
+    this.update({ status, busy: false, connected: false, limits: [] });
+  }
+  update(next) {
+    Object.assign(this.state, next);
+    this.notify(this.state);
+  }
+  async start() {
+    await this.rpc("initialize", {
+      clientInfo: { name: "gpcode", title: "GpCode", version: "0.2.0" },
+    });
+    this.write({ method: "initialized" });
+    await this.refresh();
+    this.timer = setInterval(() => {
+      if (this.state.connected) this.quota();
+    }, 300000);
+  }
+  async refresh() {
+    const { account } = await this.rpc("account/read", { refreshToken: false });
+    if (!account)
+      return this.update({
+        status: "ChatGPT ile giriş yap",
+        connected: false,
+        limits: [],
+        models: [],
+      });
+    this.update({ connected: true, status: account.email || account.type });
+    await Promise.all([this.quota(), this.catalog()]);
+  }
+  async catalog() {
+    let cursor = null,
+      models = [];
+    do {
+      const page = await this.rpc("model/list", { cursor, limit: 100 });
+      models.push(
+        ...page.data
+          .filter((m) => !m.hidden)
+          .map((m) => ({
+            id: m.model || m.id,
+            label: m.displayName || m.id,
+            default: m.isDefault,
+          })),
+      );
+      cursor = page.nextCursor;
+    } while (cursor);
+    const model =
+      models.find((x) => x.id === this.state.model) ||
+      models.find((x) => x.default) ||
+      models[0];
+    this.update({ models, model: model?.id });
+  }
+  async quota() {
+    const seq = (this.quotaSeq = (this.quotaSeq || 0) + 1);
+    try {
+      const limits = windows(await this.rpc("account/rateLimits/read", null));
+      if (seq === this.quotaSeq) this.update({ limits, checked: Date.now() });
+    } catch {
+      if (seq === this.quotaSeq) this.update({ limits: [], checked: null });
+    }
+  }
+  event({ method, params: p }) {
+    if (method === "account/login/completed") {
+      if (p.success)
+        this.refresh().catch(() => this.update({ status: "Hesap okunamadı" }));
+      else this.update({ status: "Giriş başarısız" });
+    }
+    if (method === "account/rateLimits/updated" && this.state.connected) {
+      clearTimeout(this.debounce);
+      this.debounce = setTimeout(() => this.quota(), 1000);
+    }
+    if (!this.thread || p?.threadId !== this.thread) return;
+    const messages = this.state.messages,
+      last = messages.at(-1);
+    if (method === "item/agentMessage/delta" && last) {
+      if (last.item !== p.itemId)
+        messages.push({ item: p.itemId, text: p.delta });
+      else last.text += p.delta;
+      this.notify(this.state);
+    }
+    if (method === "item/completed" && p.item.type === "agentMessage") {
+      const old = messages.find((m) => m.item === p.item.id);
+      if (old) old.text = p.item.text;
+      else messages.push({ item: p.item.id, text: p.item.text });
+      this.notify(this.state);
+    }
+    if (method === "turn/completed") {
+      if (p.turn.status === "failed")
+        messages.push({
+          text: "İstek başarısız. Modeli ve kotayı kontrol et.",
+        });
+      this.update({ busy: false });
+      this.quota();
+    }
+  }
+  choose(id) {
+    if (!this.state.models.some((m) => m.id === id)) throw Error("model");
+    this.update({ model: id });
+  }
+  async send(text) {
+    if (this.state.busy || !text.trim() || !this.state.connected)
+      throw Error("unavailable");
+    const model = this.state.model;
+    this.choose(model);
+    this.update({ busy: true });
+    try {
+      if (!this.thread)
+        this.thread = (
+          await this.rpc("thread/start", {
+            model,
+            approvalPolicy: "never",
+            sandbox: "read-only",
+            ephemeral: true,
+          })
+        ).thread.id;
+      this.state.messages.push({ user: true, text, model });
+      this.notify(this.state);
+      await this.rpc("turn/start", {
+        threadId: this.thread,
+        model,
+        input: [{ type: "text", text, text_elements: [] }],
+        approvalPolicy: "never",
+        sandboxPolicy: { type: "readOnly", networkAccess: false },
+      });
+    } catch (e) {
+      this.update({ busy: false });
+      throw e;
+    }
+  }
+}
+module.exports = { Client, windows };

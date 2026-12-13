@@ -14,6 +14,27 @@ let win,
   file,
   profiles = [],
   active;
+const { Client } = require("./codex");
+const clients = new Map();
+let mode = false;
+function home(id) {
+  if (!/^[0-9a-f-]{36}$/.test(id)) throw Error("id");
+  return path.join(app.getPath("userData"), "codex", id);
+}
+function connect(id) {
+  let c = clients.get(id);
+  if (!c || c.dead) {
+    c = new Client(home(id), (state) => {
+      if (clients.get(id) === c && !win.isDestroyed())
+        win.webContents.send("codex", id, state);
+    });
+    clients.set(id, c);
+  }
+  return c;
+}
+app.on("before-quit", () => {
+  for (const c of clients.values()) c.fail("Kapatılıyor");
+});
 const views = new Map();
 function save(next) {
   fs.writeFileSync(file + ".tmp", JSON.stringify(next), { mode: 0o600 });
@@ -21,7 +42,12 @@ function save(next) {
   profiles = next;
 }
 function render() {
-  win.webContents.send("state", { profiles, active });
+  win.webContents.send("state", {
+    profiles,
+    active,
+    mode,
+    sessions: Object.fromEntries([...clients].map(([id, c]) => [id, c.state])),
+  });
 }
 function layout() {
   const [width, height] = win.getContentSize();
@@ -59,8 +85,13 @@ function warm(p) {
 function select(id) {
   if (!views.has(id)) return;
   active = id;
-  for (const [key, v] of views) v.setVisible(key === id);
-  views.get(id).webContents.focus();
+  for (const [key, v] of views) v.setVisible(!mode && key === id);
+  if (mode) {
+    if (!profiles.find((p) => p.id === id).enabled)
+      save(profiles.map((x) => (x.id === id ? { ...x, enabled: true } : x)));
+    connect(id);
+    win.webContents.focus();
+  } else views.get(id).webContents.focus();
   render();
 }
 async function command(event, op, data) {
@@ -70,6 +101,25 @@ async function command(event, op, data) {
   )
     return;
   const p = profiles.find((x) => x.id === data?.id);
+  if (op === "mode" && p) {
+    mode = !mode;
+    select(p.id);
+  }
+  if (op.startsWith("cx-") && p && mode && active === p.id) {
+    const c = connect(p.id);
+    await c.ready;
+    if (op === "cx-login" && !c.state.connected) {
+      const { authUrl } = await c.rpc("account/login/start", {
+        type: "chatgpt",
+      });
+      if (new URL(authUrl).origin !== "https://auth.openai.com")
+        throw Error("url");
+      await require("electron").shell.openExternal(authUrl);
+    }
+    if (op === "cx-refresh") await c.refresh();
+    if (op === "cx-model") c.choose(data.model);
+    if (op === "cx-send") await c.send(data.text);
+  }
   if (op === "ready") render();
   if (op === "select" && p) select(p.id);
   if (op === "reload" && p)
@@ -78,7 +128,7 @@ async function command(event, op, data) {
       .webContents.loadURL("https://chatgpt.com/")
       .catch(() => {});
   if (op === "save") {
-    const next = profile(data, p?.id);
+    const next = { ...profile(data, p?.id), enabled: p?.enabled || mode };
     save(p ? profiles.map((x) => (x === p ? next : x)) : [...profiles, next]);
     if (!p) warm(next);
     select(next.id);
@@ -92,6 +142,20 @@ async function command(event, op, data) {
       }) !== 1
     )
       return;
+    const client = clients.get(p.id);
+    clients.delete(p.id);
+    client?.fail("Silindi");
+    if (
+      client &&
+      !client.child.exitCode &&
+      client.child.signalCode === null &&
+      client.child.pid
+    )
+      await Promise.race([
+        require("node:events").once(client.child, "exit"),
+        require("node:timers/promises").setTimeout(1500),
+      ]);
+    fs.rmSync(home(p.id), { recursive: true, force: true });
     const v = views.get(p.id);
     win.contentView.removeChildView(v);
     v.webContents.close({ waitForBeforeUnload: false });
@@ -136,7 +200,10 @@ app.whenReady().then(() => {
       },
     ]),
   );
-  for (const p of profiles) warm(p);
+  for (const p of profiles) {
+    warm(p);
+    if (p.enabled) connect(p.id);
+  }
   active = profiles[0]?.id;
   if (active) views.get(active).setVisible(true);
   win.loadFile("index.html");
