@@ -3,9 +3,10 @@
   <meta charset="utf-8" />
   <meta
     http-equiv="Content-Security-Policy"
-    content="default-src 'self'; style-src 'self' 'unsafe-inline'"
+    content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
   />
   <title>GpCode</title>
+  <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css" />
   <style>
     * {
       box-sizing: border-box;
@@ -150,6 +151,88 @@
       resize: vertical;
       min-height: 70px;
     }
+    #cx {
+      padding: 16px;
+      max-width: none;
+      gap: 5px;
+      overflow: auto;
+    }
+    #cx.docked {
+      right: min(46vw, calc(100vw - 665px));
+    }
+    #cx header,
+    .row {
+      display: flex;
+      gap: 5px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .row > * {
+      flex: 1;
+      min-width: 0;
+      width: auto;
+    }
+    #cx button:not(.primary),
+    #panel button {
+      padding: 8px;
+      font-size: 12px;
+    }
+    #project {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #panel {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: min(46vw, calc(100vw - 665px));
+      background: #151b21;
+      border-left: 1px solid #364149;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: auto;
+    }
+    #panel pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.55;
+    }
+    #terms,
+    .screen {
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+      overflow: hidden;
+    }
+    #terms {
+      padding: 8px;
+      background: #101418;
+    }
+    #problem {
+      color: #ffac94;
+      overflow-wrap: anywhere;
+    }
+    #shot {
+      max-height: 62vh;
+      max-width: 100%;
+      display: block;
+      margin: 10px auto;
+      touch-action: none;
+    }
+    #files button {
+      text-align: left;
+    }
+    #log {
+      min-height: 80px;
+    }
+    #limits {
+      max-height: 100px;
+      overflow: auto;
+    }
+    #account {
+      overflow-wrap: anywhere;
+    }
   </style>
   <aside>
     <h2><b>⌘</b> GpCode</h2>
@@ -188,15 +271,99 @@
     </p>
   </aside>
   <div id="cx" hidden>
+    <div class="row">
+      <button id="project">Proje aç</button
+      ><button id="write">Salt okunur</button>
+    </div>
+    <div class="row">
+      <button data-open="terms">Terminal</button
+      ><button data-open="files">Dosyalar</button
+      ><button data-open="git">Git</button
+      ><button data-open="device">Cihaz</button>
+    </div>
     <header>
       <b>Codex</b><span id="account"></span><button id="refresh">Yenile</button>
     </header>
     <button id="login">ChatGPT ile Codex’e bağlan</button>
     <div id="limits"></div>
     <select id="models" aria-label="Codex modeli"></select>
+    <div class="row">
+      <select id="chats"></select
+      ><button id="newchat">＋ Sohbet</button
+      ><button id="stop" hidden>Durdur</button>
+    </div>
     <div id="log"></div>
+    <div class="row">
+      <button id="attach">Görsel ekle</button
+      ><input
+        type="file"
+        hidden
+        id="upload"
+        accept="image/png,image/jpeg,image/webp"
+      /><button hidden id="discard">Görseli kaldır ×</button>
+    </div>
     <textarea id="prompt" placeholder="Mesaj yaz…   ⌘ Enter"></textarea>
     <button id="send" class="primary">Gönder</button>
+  </div>
+  <div id="panel" hidden>
+    <div class="row">
+      <b id="caption"></b><button id="hide">Gizle ×</button>
+    </div>
+    <small id="problem"></small>
+    <div id="tabs" class="row" hidden>
+      <button id="quote">Seçimi ekle</button
+      ><select id="tabsList"></select
+      ><button id="plus">＋ Terminal</button><button id="kill">Kapat</button>
+    </div>
+    <div id="terms" hidden></div>
+    <div id="git" hidden>
+      <div class="row">
+        <button data-git="status">Yenile</button
+        ><button data-git="stage">Tümünü hazırla</button
+        ><button data-git="push">Push</button
+        ><button data-git="pr">PR aç ↗</button>
+      </div>
+      <div class="row">
+        <input id="message" placeholder="Commit mesajı" /><button
+          data-git="commit"
+        >
+          Commit
+        </button>
+      </div>
+      <div class="row">
+        <input id="branch" placeholder="Yeni dal adı" /><button
+          data-git="worktree"
+        >
+          Worktree oluştur
+        </button>
+      </div>
+      <pre id="diff"></pre>
+    </div>
+    <div id="files" hidden>
+      <button id="root">Proje kökü</button>
+      <div id="tree"></div>
+      <button id="include">Dosyayı mesaja ekle</button>
+      <pre id="source"></pre>
+    </div>
+    <div id="device" hidden>
+      <select id="devices"></select>
+      <div class="row">
+        <button data-device="list">Yenile</button
+        ><button data-device="boot">Başlat</button
+        ><button data-device="shutdown">Kapat</button>
+      </div>
+      <button id="capture">Ekranı mesaja ekle</button
+      ><small id="warnings"></small><img id="shot" draggable="false" hidden />
+      <div class="row" id="android">
+        <button data-device="back">Geri</button
+        ><button data-device="home">Ana ekran</button
+        ><button data-device="recents">Son</button>
+      </div>
+      <div class="row" id="ios">
+        <button data-device="light">Açık tema</button
+        ><button data-device="dark">Koyu tema</button>
+      </div>
+    </div>
   </div>
   <main>
     <h1>İlk hesabını ekle</h1>
@@ -206,5 +373,8 @@
     </p>
   </main>
   <script src="status.js"></script>
+  <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
   <script src="ui.js"></script>
+  <script src="panel.js"></script>
 </html>

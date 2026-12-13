@@ -15,6 +15,7 @@ let win,
   profiles = [],
   active;
 const { Client } = require("./codex");
+const workspace = require("./workspace");
 const clients = new Map();
 let mode = false;
 function home(id) {
@@ -24,15 +25,21 @@ function home(id) {
 function connect(id) {
   let c = clients.get(id);
   if (!c || c.dead) {
-    c = new Client(home(id), (state) => {
-      if (clients.get(id) === c && !win.isDestroyed())
-        win.webContents.send("codex", id, state);
-    });
+    c = new Client(
+      home(id),
+      (state) => {
+        if (clients.get(id) === c && !win.isDestroyed())
+          win.webContents.send("codex", id, state);
+      },
+      undefined,
+      profiles.find((x) => x.id === id)?.folder,
+    );
     clients.set(id, c);
   }
   return c;
 }
 app.on("before-quit", () => {
+  workspace.close();
   for (const c of clients.values()) c.fail("Kapatılıyor");
 });
 const views = new Map();
@@ -105,6 +112,41 @@ async function command(event, op, data) {
     mode = !mode;
     select(p.id);
   }
+  if (p && mode && active === p.id) {
+    if (op === "work") return workspace.work(win, p, home(p.id), data);
+    if (op === "folder") {
+      if (clients.get(p.id)?.state.busy) throw Error("Önce yanıtı durdur");
+      const result = await dialog.showOpenDialog(win, {
+        properties: ["openDirectory"],
+        message:
+          "Güvendiğin projeyi seç. Klasör değişince bu hesabın terminal ve sohbetleri kapanır.",
+      });
+      if (
+        result.canceled ||
+        !profiles.includes(p) ||
+        clients.get(p.id)?.state.busy
+      )
+        return;
+      const folder = result.filePaths[0];
+      if (folder === p.folder) return;
+      if (
+        dialog.showMessageBoxSync(win, {
+          message: "Bu proje için yeni oturum açılsın mı?",
+          detail:
+            folder + "\nBu profilin açık terminalleri ve sohbetleri kapanır.",
+          buttons: ["Vazgeç", "Aç"],
+          cancelId: 0,
+        }) !== 1
+      )
+        return;
+      workspace.close(p.id);
+      clients.get(p.id)?.fail("Proje değişti");
+      clients.delete(p.id);
+      save(profiles.map((x) => (x === p ? { ...p, folder } : x)));
+      connect(p.id);
+      render();
+    }
+  }
   if (op.startsWith("cx-") && p && mode && active === p.id) {
     const c = connect(p.id);
     await c.ready;
@@ -118,7 +160,26 @@ async function command(event, op, data) {
     }
     if (op === "cx-refresh") await c.refresh();
     if (op === "cx-model") c.choose(data.model);
-    if (op === "cx-send") await c.send(data.text);
+    if (op === "cx-thread") c.switchChat(data.index);
+    if (op === "cx-stop" && c.turn)
+      await c.rpc("turn/interrupt", { threadId: c.thread, turnId: c.turn });
+    if (op === "cx-write" && p.folder && !c.state.busy) {
+      const writable = !c.state.writable;
+      if (
+        writable &&
+        dialog.showMessageBoxSync(win, {
+          message: "Codex proje dosyalarını değiştirebilsin mi?",
+          detail:
+            p.folder +
+            "\nBu oturumda dosya yazabilir ve çalışma alanında komut çalıştırabilir.",
+          buttons: ["Vazgeç", "İzin ver"],
+          cancelId: 0,
+        }) !== 1
+      )
+        return;
+      c.update({ writable });
+    }
+    if (op === "cx-send") await c.send(data.text, data.image);
   }
   if (op === "ready") render();
   if (op === "select" && p) select(p.id);
@@ -128,7 +189,11 @@ async function command(event, op, data) {
       .webContents.loadURL("https://chatgpt.com/")
       .catch(() => {});
   if (op === "save") {
-    const next = { ...profile(data, p?.id), enabled: p?.enabled || mode };
+    const next = {
+      folder: p?.folder,
+      ...profile(data, p?.id),
+      enabled: p?.enabled || mode,
+    };
     save(p ? profiles.map((x) => (x === p ? next : x)) : [...profiles, next]);
     if (!p) warm(next);
     select(next.id);
@@ -142,6 +207,7 @@ async function command(event, op, data) {
       }) !== 1
     )
       return;
+    workspace.close(p.id);
     const client = clients.get(p.id);
     clients.delete(p.id);
     client?.fail("Silindi");

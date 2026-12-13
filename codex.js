@@ -37,7 +37,28 @@ class Client {
     busy: false,
     status: "Bağlanıyor…",
   };
-  constructor(home, notify, launch = spawn) {
+  chats = [];
+  switchChat(index) {
+    if (this.state.busy) throw Error("busy");
+    const s = this.state;
+    this.chats[s.index] = { thread: this.thread, messages: s.messages };
+    if (index === -1)
+      index = this.chats.push({ thread: null, messages: [] }) - 1;
+    const chat = this.chats[index];
+    if (!chat) throw Error("chat");
+    this.thread = chat.thread;
+    this.update({
+      index,
+      messages: chat.messages,
+      titles: this.chats.map(
+        (c, i) => c.messages[0]?.text.slice(0, 35) || "Sohbet " + (i + 1),
+      ),
+    });
+  }
+  constructor(home, notify, launch = spawn, folder) {
+    this.folder = folder;
+    this.state.index = 0;
+    this.state.titles = ["Sohbet 1"];
     this.notify = notify;
     const cwd = path.join(home, "empty");
     fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
@@ -55,7 +76,7 @@ class Client {
       [
         "app-server",
         "-c",
-        "features.shell_tool=false",
+        folder ? "features.shell_tool=true" : "features.shell_tool=false",
         "-c",
         'cli_auth_credentials_store="file"',
       ],
@@ -115,7 +136,7 @@ class Client {
   }
   async start() {
     await this.rpc("initialize", {
-      clientInfo: { name: "gpcode", title: "GpCode", version: "0.2.0" },
+      clientInfo: { name: "gpcode", title: "GpCode", version: "0.3.0" },
     });
     this.write({ method: "initialized" });
     await this.refresh();
@@ -191,7 +212,21 @@ class Client {
       else messages.push({ item: p.item.id, text: p.item.text });
       this.notify(this.state);
     }
+    if (method === "turn/started") this.turn = p.turn.id;
+    if (
+      method === "item/completed" &&
+      ["commandExecution", "fileChange"].includes(p.item.type)
+    ) {
+      messages.push({
+        text:
+          p.item.command ||
+          p.item.changes?.map((x) => x.path).join("\n") ||
+          p.item.type,
+      });
+      this.notify(this.state);
+    }
     if (method === "turn/completed") {
+      this.turn = null;
       if (p.turn.status === "failed")
         messages.push({
           text: "İstek başarısız. Modeli ve kotayı kontrol et.",
@@ -204,7 +239,13 @@ class Client {
     if (!this.state.models.some((m) => m.id === id)) throw Error("model");
     this.update({ model: id });
   }
-  async send(text) {
+  async send(text, image) {
+    if (
+      image &&
+      (!/^data:image\/(png|jpeg|webp);base64,/.test(image) ||
+        image.length > 12000000)
+    )
+      throw Error("image");
     if (this.state.busy || !text.trim() || !this.state.connected)
       throw Error("unavailable");
     const model = this.state.model;
@@ -216,18 +257,32 @@ class Client {
           await this.rpc("thread/start", {
             model,
             approvalPolicy: "never",
-            sandbox: "read-only",
+            cwd: this.folder,
+            sandbox: this.state.writable ? "workspace-write" : "read-only",
             ephemeral: true,
           })
         ).thread.id;
+      if (!this.state.messages.length)
+        this.state.titles[this.state.index] = text.slice(0, 35);
       this.state.messages.push({ user: true, text, model });
       this.notify(this.state);
       await this.rpc("turn/start", {
         threadId: this.thread,
         model,
-        input: [{ type: "text", text, text_elements: [] }],
+        input: [
+          { type: "text", text, text_elements: [] },
+          ...(image ? [{ type: "image", url: image }] : []),
+        ],
         approvalPolicy: "never",
-        sandboxPolicy: { type: "readOnly", networkAccess: false },
+        cwd: this.folder,
+        sandboxPolicy:
+          this.folder && this.state.writable
+            ? {
+                type: "workspaceWrite",
+                writableRoots: [this.folder],
+                networkAccess: false,
+              }
+            : { type: "readOnly", networkAccess: false },
       });
     } catch (e) {
       this.update({ busy: false });

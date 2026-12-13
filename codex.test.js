@@ -79,4 +79,16 @@ test("independent profiles, model pagination, turn and quota refresh", async (t)
   await new Promise((r) => setImmediate(r));
   assert.equal(a.state.limits[0].remaining, 25);
   assert.equal(b.state.limits[0].remaining, 90);
+  a.switchChat(-1);
+  assert.deepEqual(a.state.messages, []);
+  assert.equal(a.thread, null);
+  a.switchChat(0);
+  assert.equal(a.thread, "thread");
+  assert.equal(a.state.messages[0].text, "Hi");
+  a.folder = root;
+  a.state.writable = true;
+  await a.send("image", "data:image/png;base64,AA==");
+  assert.equal(turns[1].input[1].type, "image");
+  assert.equal(turns[1].sandboxPolicy.type, "workspaceWrite");
+  assert.equal(turns[0].sandboxPolicy.type, "readOnly");
 });

@@ -61,6 +61,7 @@ function draw() {
 }
 gp.listen((s) => {
   if (current) drafts.set(current.id, $("#prompt").value);
+  resetPanel(s);
   state = s;
   current = s.profiles.find((p) => p.id === s.active);
   $("#prompt").value = drafts.get(current?.id) || "";
@@ -88,6 +89,15 @@ function display() {
   if (!current || !state.mode) return;
   const s = state.sessions[current.id];
   if (!s) return;
+  $("#project").textContent = current.folder?.split("/").pop() || "Proje aç";
+  $("#project").title = current.folder || "";
+  $("#write").disabled = !current.folder || s.busy;
+  $("#write").textContent = s.writable ? "Düzenleme açık" : "Salt okunur";
+  $("#stop").hidden = !s.busy;
+  $("#chats").disabled = $("#newchat").disabled = s.busy;
+  $("#chats").replaceChildren(
+    ...s.titles.map((name, i) => new Option(name, i, false, i === s.index)),
+  );
   $("#account").textContent = s.status;
   $("#login").hidden = !!s.connected;
   $("#models").replaceChildren(
@@ -155,7 +165,8 @@ $("#models").onchange = (e) => action("cx-model", { model: e.target.value });
 $("#send").onclick = async () => {
   const text = $("#prompt").value,
     id = current.id;
-  if (text.trim() && (await action("cx-send", { text }))) {
+  if (text.trim() && (await action("cx-send", { text, image: attachment }))) {
+    if (current?.id === id) setImage(null);
     if (current?.id === id && $("#prompt").value === text)
       $("#prompt").value = "";
     else if (drafts.get(id) === text) drafts.delete(id);
@@ -164,4 +175,3 @@ $("#send").onclick = async () => {
 $("#prompt").onkeydown = (e) => {
   if (e.metaKey && e.key === "Enter") $("#send").click();
 };
-gp.send("ready");
