@@ -1,0 +1,143 @@
+const {
+  app,
+  BrowserWindow,
+  WebContentsView,
+  ipcMain,
+  dialog,
+  Menu,
+  session,
+} = require("electron");
+const fs = require("node:fs"),
+  path = require("node:path");
+const { profile, partition } = require("./profiles");
+let win,
+  file,
+  profiles = [],
+  active;
+const views = new Map();
+function save(next) {
+  fs.writeFileSync(file + ".tmp", JSON.stringify(next), { mode: 0o600 });
+  fs.renameSync(file + ".tmp", file);
+  profiles = next;
+}
+function render() {
+  win.webContents.send("state", { profiles, active });
+}
+function layout() {
+  const [width, height] = win.getContentSize();
+  for (const view of views.values())
+    view.setBounds({ x: 290, y: 0, width: width - 290, height });
+}
+function warm(p) {
+  const view = new WebContentsView({
+    webPreferences: {
+      partition: partition(p),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  views.set(p.id, view);
+  win.contentView.addChildView(view);
+  view.setVisible(false);
+  const web = view.webContents;
+  web.session.setPermissionRequestHandler((_w, _p, cb) => cb(false));
+  web.setWindowOpenHandler(() => ({ action: "deny" }));
+  web.on("will-navigate", (e, url) => {
+    const u = new URL(url);
+    if (
+      u.protocol !== "https:" ||
+      !/(^|\.)(chatgpt\.com|openai\.com|auth0\.com|accounts\.google\.com|appleid\.apple\.com|account\.apple\.com|login\.live\.com|login\.microsoftonline\.com)$/.test(
+        u.hostname,
+      )
+    )
+      e.preventDefault();
+  });
+  web.loadURL("https://chatgpt.com/").catch(() => {});
+  layout();
+}
+function select(id) {
+  if (!views.has(id)) return;
+  active = id;
+  for (const [key, v] of views) v.setVisible(key === id);
+  views.get(id).webContents.focus();
+  render();
+}
+async function command(event, op, data) {
+  if (
+    event.sender !== win.webContents ||
+    event.senderFrame !== win.webContents.mainFrame
+  )
+    return;
+  const p = profiles.find((x) => x.id === data?.id);
+  if (op === "ready") render();
+  if (op === "select" && p) select(p.id);
+  if (op === "reload" && p)
+    views
+      .get(p.id)
+      .webContents.loadURL("https://chatgpt.com/")
+      .catch(() => {});
+  if (op === "save") {
+    const next = profile(data, p?.id);
+    save(p ? profiles.map((x) => (x === p ? next : x)) : [...profiles, next]);
+    if (!p) warm(next);
+    select(next.id);
+  }
+  if (op === "remove" && p) {
+    if (
+      dialog.showMessageBoxSync(win, {
+        message: p.label + " oturumu bu cihazdan silinsin mi?",
+        buttons: ["Vazgeç", "Sil"],
+        cancelId: 0,
+      }) !== 1
+    )
+      return;
+    const v = views.get(p.id);
+    win.contentView.removeChildView(v);
+    v.webContents.close({ waitForBeforeUnload: false });
+    views.delete(p.id);
+    save(profiles.filter((x) => x !== p));
+    active = profiles[0]?.id;
+    if (active) select(active);
+    else render();
+    await session.fromPartition(partition(p)).clearData();
+  }
+}
+app.whenReady().then(() => {
+  file = path.join(app.getPath("userData"), "profiles.json");
+  if (fs.existsSync(file)) profiles = JSON.parse(fs.readFileSync(file, "utf8"));
+  win = new BrowserWindow({
+    width: 1290,
+    height: 850,
+    minWidth: 900,
+    minHeight: 640,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      sandbox: true,
+      contextIsolation: true,
+    },
+  });
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  ipcMain.handle("command", command);
+  win.on("resize", layout);
+  win.on("closed", () => app.quit());
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: "appMenu" },
+      { role: "editMenu" },
+      {
+        label: "Hesaplar",
+        submenu: Array.from({ length: 9 }, (_, i) => ({
+          label: "Hesap " + (i + 1),
+          accelerator: "CmdOrCtrl+" + (i + 1),
+          click: () => select(profiles[i]?.id),
+        })),
+      },
+    ]),
+  );
+  for (const p of profiles) warm(p);
+  active = profiles[0]?.id;
+  if (active) views.get(active).setVisible(true);
+  win.loadFile("index.html");
+});

@@ -1,0 +1,15 @@
+{
+  "name": "gpcode",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.7.0"
+  }
+}

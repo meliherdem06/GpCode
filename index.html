@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="tr">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; style-src 'self' 'unsafe-inline'"
+  />
+  <title>GpCode</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #111519;
+      color: #eef4f4;
+      font: 14px system-ui;
+    }
+    aside {
+      width: 290px;
+      background: #191f24;
+      height: 100vh;
+      overflow: auto;
+      padding: 20px;
+    }
+    main {
+      position: absolute;
+      inset: 0 0 0 290px;
+      display: grid;
+      place-content: center;
+      text-align: center;
+    }
+    button,
+    input {
+      font: inherit;
+      border-radius: 9px;
+      padding: 11px;
+      border: 1px solid #39444b;
+      background: #212930;
+      color: inherit;
+      width: 100%;
+      margin: 4px 0;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #32414a;
+    }
+    button.selected {
+      border-color: #63e7bf;
+      background: #203a36;
+    }
+    strong,
+    small,
+    label {
+      display: block;
+      overflow-wrap: anywhere;
+    }
+    small,
+    label,
+    p {
+      color: #abbac3;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+    label {
+      margin-top: 8px;
+    }
+    b {
+      color: #70edc7;
+    }
+    h2 {
+      margin: 0 0 24px;
+    }
+    nav button {
+      text-align: left;
+    }
+    nav {
+      margin: 10px 0;
+    }
+    .primary {
+      background: #72e6c3;
+      color: #102c27;
+      font-weight: 600;
+    }
+    .primary:hover {
+      background: #98f2d6;
+    }
+    input {
+      color-scheme: dark;
+      color: white;
+    }
+    #remove {
+      color: #ffaaa5;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid #364149;
+      margin: 20px 0;
+    }
+  </style>
+  <aside>
+    <h2><b>⌘</b> GpCode</h2>
+    <button id="add" class="primary">＋ Hesap ekle</button>
+    <nav></nav>
+    <section hidden>
+      <button id="edit">Model ve limiti düzenle</button>
+      <button id="reload">ChatGPT ana sayfasını aç</button>
+    </section>
+    <form hidden>
+      <hr />
+      <label
+        >Hesap adı veya e-posta<input
+          name="label"
+          required
+          maxlength="80"
+          pattern=".*\S.*"
+      /></label>
+      <label
+        >ChatGPT’de seçtiğin model<input name="model" maxlength="60"
+      /></label>
+      <label
+        >Kalan hak (manuel)<input name="left" type="number" min="0"
+      /></label>
+      <label
+        >Yenilenme zamanı<input type="datetime-local" name="reset"
+      /></label>
+      <button class="primary">Kaydet</button
+      ><button type="button" id="cancel">Vazgeç</button>
+      <button type="button" id="remove">Yerel oturumu sil</button>
+    </form>
+    <p>
+      ⌘1 – ⌘9 ile hesap değiştir. Modeli ChatGPT menüsünden seç. Buradaki model
+      ve limit bilgilerini sen güncellersin.
+    </p>
+  </aside>
+  <main>
+    <h1>İlk hesabını ekle</h1>
+    <p>
+      Her hesap kendi ChatGPT oturumunda açılır.<br />Giriş bilgilerini yalnızca
+      ChatGPT sayfasına gir.
+    </p>
+  </main>
+  <script src="status.js"></script>
+  <script src="ui.js"></script>
+</html>
