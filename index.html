@@ -233,6 +233,31 @@
     #account {
       overflow-wrap: anywhere;
     }
+    dialog {
+      background: #191f24;
+      color: #eef4f4;
+      max-width: 410px;
+      border: 1px solid #425353;
+      border-radius: 18px;
+      padding: 24px;
+    }
+    dialog::backdrop {
+      background: #06090bbf;
+    }
+    #qr {
+      display: block;
+      width: 220px;
+      margin: 10px auto;
+    }
+    #qr[hidden] {
+      display: none;
+    }
+    #cert {
+      word-break: break-all;
+    }
+    #notice:empty {
+      display: none;
+    }
   </style>
   <aside>
     <h2><b>⌘</b> GpCode</h2>
@@ -272,7 +297,7 @@
   </aside>
   <div id="cx" hidden>
     <div class="row">
-      <button id="project">Proje aç</button
+      <button id="phone">Telefon</button><button id="project">Proje aç</button
       ><button id="write">Salt okunur</button>
     </div>
     <div class="row">
@@ -292,6 +317,7 @@
       ><button id="newchat">＋ Sohbet</button
       ><button id="stop" hidden>Durdur</button>
     </div>
+    <small id="notice"></small>
     <div id="log"></div>
     <div class="row">
       <button id="attach">Görsel ekle</button
@@ -352,7 +378,8 @@
         ><button data-device="boot">Başlat</button
         ><button data-device="shutdown">Kapat</button>
       </div>
-      <button id="capture">Ekranı mesaja ekle</button
+      <button id="arm">Codex’e cihaz izni ver</button
+      ><button id="capture">Ekranı mesaja ekle</button
       ><small id="warnings"></small><img id="shot" draggable="false" hidden />
       <div class="row" id="android">
         <button data-device="back">Geri</button
@@ -365,6 +392,20 @@
       </div>
     </div>
   </div>
+  <dialog id="pairing">
+    <div class="row">
+      <b>Telefon bağlantısı</b><button id="dismiss">Gizle</button>
+    </div>
+    <p>
+      Güvendiğin özel ağı veya VPN adresini seç. Aynı ağdaki telefonla QR kodu
+      tara ve Mac’te onayla.
+    </p>
+    <select id="hosts"></select
+    ><button class="primary" id="pair">QR kodu oluştur</button
+    ><img id="qr" hidden alt="Tek kullanımlık eşleştirme kodu" />
+    <p id="pairStatus"></p>
+    <small id="cert"></small><button id="unlink">Bağlantıyı kes</button>
+  </dialog>
   <main>
     <h1>İlk hesabını ekle</h1>
     <p>

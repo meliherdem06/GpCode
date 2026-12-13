@@ -1,0 +1,9 @@
+{
+  "name": "GpCode",
+  "short_name": "GpCode",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101618",
+  "theme_color": "#101618",
+  "icons": [{ "src": "/icon.svg", "type": "image/svg+xml", "sizes": "any" }]
+}

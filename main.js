@@ -18,6 +18,62 @@ const { Client } = require("./codex");
 const workspace = require("./workspace");
 const clients = new Map();
 let mode = false;
+if (process.platform === "darwin")
+  process.env.PATH += ":/opt/homebrew/bin:/usr/local/bin";
+const remote = require("./remote");
+let link,
+  starting = false;
+function disconnect() {
+  link?.close();
+}
+async function pair(p, host) {
+  if (starting || !remote.addresses().includes(host))
+    throw Error("Ağ adresi geçersiz");
+  const c = clients.get(p.id);
+  if (!c?.state.connected || c.state.device || c.state.writable)
+    throw Error("Önce giriş yap ve yazma ve cihaz izinlerini kapat");
+  starting = true;
+  try {
+    disconnect();
+    const server = await remote.serve(
+      host,
+      c,
+      async (ip) => {
+        const answer = await dialog.showMessageBox(win, {
+          message: "Telefon bağlansın mı?",
+          detail:
+            ip +
+            " • " +
+            p.label +
+            "\nBu cihaz bir saat boyunca seçili projenin tüm sohbetlerini okuyabilir, modeli değiştirebilir ve Codex’e komut gönderebilir. Yalnızca kendi cihazını onayla.",
+          buttons: ["Reddet", "Bağlan"],
+          cancelId: 0,
+        });
+        if (answer.response !== 1 || link !== server) return false;
+        win.webContents.send("phone", "connected");
+        return true;
+      },
+      () => {
+        if (link === server) {
+          link = null;
+          if (!win.isDestroyed()) win.webContents.send("phone", "closed");
+        }
+      },
+    );
+    if (active !== p.id || !mode || c.dead || clients.get(p.id) !== c) {
+      server.close();
+      throw Error("Profil değişti");
+    }
+    link = server;
+    const qr = await require("qrcode").toDataURL(link.url, {
+      width: 280,
+      margin: 2,
+    });
+    return { qr, fingerprint: server.fingerprint };
+  } finally {
+    starting = false;
+  }
+}
 function home(id) {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw Error("id");
   return path.join(app.getPath("userData"), "codex", id);
@@ -33,12 +89,14 @@ function connect(id) {
       },
       undefined,
       profiles.find((x) => x.id === id)?.folder,
+      true,
     );
     clients.set(id, c);
   }
   return c;
 }
 app.on("before-quit", () => {
+  disconnect();
   workspace.close();
   for (const c of clients.values()) c.fail("Kapatılıyor");
 });
@@ -91,6 +149,10 @@ function warm(p) {
 }
 function select(id) {
   if (!views.has(id)) return;
+  if (active !== id || !mode) {
+    disconnect();
+    clients.get(active)?.setDevice(null);
+  }
   active = id;
   for (const [key, v] of views) v.setVisible(!mode && key === id);
   if (mode) {
@@ -113,6 +175,32 @@ async function command(event, op, data) {
     select(p.id);
   }
   if (p && mode && active === p.id) {
+    if (op === "networks") return remote.addresses();
+    if (op === "pair") return pair(p, data.host);
+    if (op === "disconnect") return disconnect();
+    if (op === "arm") {
+      const c = clients.get(p.id);
+      if (!c) return;
+      if (c.device) {
+        c.setDevice(null);
+        return;
+      }
+      if (c.state.busy || link || starting)
+        throw Error("Önce uzak bağlantıyı kapat ve yanıtın bitmesini bekle");
+      const d = workspace.selected(p.id, data.index);
+      if (!d?.on) throw Error("Açık bir cihaz seç");
+      if (
+        dialog.showMessageBoxSync(win, {
+          message: d.label + " için bir yanıtlık cihaz erişimi verilsin mi?",
+          detail:
+            "Codex ekranı OpenAI’a gönderebilir, uygulamalara dokunabilir ve ayarları değiştirebilir. Yalnızca test cihazı kullan.",
+          buttons: ["Vazgeç", "İzin ver"],
+          cancelId: 0,
+        }) === 1
+      )
+        c.setDevice(d);
+      return;
+    }
     if (op === "work") return workspace.work(win, p, home(p.id), data);
     if (op === "folder") {
       if (clients.get(p.id)?.state.busy) throw Error("Önce yanıtı durdur");
@@ -133,12 +221,14 @@ async function command(event, op, data) {
         dialog.showMessageBoxSync(win, {
           message: "Bu proje için yeni oturum açılsın mı?",
           detail:
-            folder + "\nBu profilin açık terminalleri ve sohbetleri kapanır.",
+            folder +
+            "\nBu profilin açık terminalleri kapanır. Sohbet geçmişi korunur.",
           buttons: ["Vazgeç", "Aç"],
           cancelId: 0,
         }) !== 1
       )
         return;
+      disconnect();
       workspace.close(p.id);
       clients.get(p.id)?.fail("Proje değişti");
       clients.delete(p.id);
@@ -158,12 +248,14 @@ async function command(event, op, data) {
         throw Error("url");
       await require("electron").shell.openExternal(authUrl);
     }
+    if (op === "cx-refresh" && link) disconnect();
     if (op === "cx-refresh") await c.refresh();
     if (op === "cx-model") c.choose(data.model);
     if (op === "cx-thread") c.switchChat(data.index);
     if (op === "cx-stop" && c.turn)
       await c.rpc("turn/interrupt", { threadId: c.thread, turnId: c.turn });
     if (op === "cx-write" && p.folder && !c.state.busy) {
+      if (link || starting) throw Error("Uzak bağlantıyı kapat");
       const writable = !c.state.writable;
       if (
         writable &&
@@ -207,6 +299,7 @@ async function command(event, op, data) {
       }) !== 1
     )
       return;
+    disconnect();
     workspace.close(p.id);
     const client = clients.get(p.id);
     clients.delete(p.id);

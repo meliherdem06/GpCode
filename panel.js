@@ -68,15 +68,7 @@ $("#project").onclick = () =>
 $("#write").onclick = () => action("cx-write");
 $("#stop").onclick = () => action("cx-stop");
 function chat(index) {
-  setImage(null);
-  const id = current.id,
-    prev = state.sessions[id].index;
-  drafts.set(id + ":" + prev, $("#prompt").value);
-  action("cx-thread", { index }).then((ok) => {
-    if (ok && id === current?.id)
-      $("#prompt").value =
-        drafts.get(id + ":" + state.sessions[id].index) || "";
-  });
+  action("cx-thread", { index });
 }
 $("#newchat").onclick = () => chat(-1);
 $("#chats").onchange = (e) => chat(Number(e.target.value));
@@ -306,4 +298,48 @@ function insert(text) {
 }
 $("#include").onclick = () => insert($("#source").textContent);
 $("#quote").onclick = () => insert(terminals.get(tab)?.term.getSelection());
+$("#arm").onclick = () =>
+  gp
+    .send("arm", { id: current.id, index: selector.selectedIndex })
+    .catch(error);
+const pairing = $("#pairing");
+$("#phone").onclick = async () => {
+  const hosts = await gp.send("networks", { id: current.id });
+  $("#hosts").replaceChildren(...hosts.map((h) => new Option(h, h)));
+  if (!hosts.length)
+    $("#pairStatus").textContent = "Özel ağ veya VPN adresi bulunamadı.";
+  $("#pair").disabled = !hosts.length;
+  pairing.showModal();
+};
+$("#dismiss").onclick = () => pairing.close();
+$("#pair").onclick = async () => {
+  $("#pair").disabled = true;
+  try {
+    const { qr, fingerprint } = await gp.send("pair", {
+      id: current.id,
+      host: $("#hosts").value,
+    });
+    $("#qr").src = qr;
+    $("#qr").hidden = false;
+    $("#pairStatus").textContent =
+      "QR kodu 2 dakika geçerli. Sertifika uyarısı alırsan bağlanmadan önce SHA-256 parmak izini karşılaştır.";
+    $("#cert").textContent = fingerprint;
+    $("#phone").textContent = "QR hazır";
+  } catch (e) {
+    $("#pairStatus").textContent = e.message;
+  } finally {
+    $("#pair").disabled = false;
+  }
+};
+$("#unlink").onclick = () => gp.send("disconnect", { id: current.id });
+gp.phone((value) => {
+  $("#qr").hidden = true;
+  $("#qr").removeAttribute("src");
+  $("#phone").textContent = value === "connected" ? "Telefon bağlı" : "Telefon";
+  $("#pairStatus").textContent =
+    value === "connected"
+      ? "Telefon bağlandı. Oturum 1 saat sonra kapanır."
+      : "Bağlantı kapalı.";
+  $("#cert").textContent = "";
+});
 gp.send("ready");

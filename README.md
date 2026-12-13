@@ -9,7 +9,7 @@ Node.js 24 ve güncel Codex CLI kullanın. Terminalde `npm install -g @openai/co
 ## Codex
 
 1. Hesap ekleyip bir yerel ad verin. **Codex aç** ve **ChatGPT ile Codex’e bağlan** düğmelerine basın. Tarayıcıda doğru hesabı seçin. Her profil için giriş işlemini sırayla tamamlayın. Paneldeki e-postayı kontrol edin.
-2. Listeden modeli seçin ve mesajınızı ⌘ Enter ile gönderin. Kartlara tıklayarak veya ⌘1–9 ile geçiş yapın. Her profil ayrı bir Codex süreci kullanır. Sohbet, taslak ve model seçimi bellekte tutulur ve uygulama kapanınca sıfırlanır.
+2. Listeden modeli seçin ve mesajınızı ⌘ Enter ile gönderin. Kartlara tıklayarak veya ⌘1–9 ile geçiş yapın. Her profil ayrı bir Codex süreci kullanır. Sohbet ve model seçimi diske kaydedilir. Gönderilmemiş taslaklar kapanışta silinir.
 3. Kalan yüzdeler ve yenilenme zamanları Codex app-server üzerinden gelir. Uygulama bağlantıda, beş dakikada bir, tur sonunda ve limit bildirimlerinde yeniden sorgular. **Yenile** ile elle de sorgulayabilirsiniz. Sonuçlar hesap planına bağlıdır. Bunlar ChatGPT web mesaj haklarını göstermez.
 
 ## Web
@@ -22,9 +22,9 @@ Profil adı ve manuel notlar Electron userData içindeki profiles.json dosyasın
 
 Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-server/) ve [T3 Code CodexProvider](https://github.com/pingdotgg/t3code/blob/14b7f4a9/apps/server/src/provider/CodexProvider.ts).
 
-## GpCode 0.3 çalışma alanı
+## Çalışma alanı
 
-**Codex aç → Proje aç** ile güvendiğiniz bir klasör seçin. Klasör seçimi profil başına saklanır. Klasör değiştirmek o profildeki terminalleri ve geçici sohbetleri kapatır. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
+**Codex aç → Proje aç** ile güvendiğiniz bir klasör seçin. Klasör seçimi profil başına saklanır. Klasör değiştirmek o profildeki terminalleri kapatır. Projeyi yeniden seçtiğinizde sohbetleri geri gelir. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
 
 - **Terminal** panelinde macOS giriş kabuğunuz açılır. Control + ters tırnak ile paneli gizleyip açın. Gizlenen sekmeler çalışmaya devam eder. Son 5000 satır bellekte tutulur. Seçili çıktıyı **Seçimi ekle** ile mesaj taslağına alın. Kullanıcı dosyaları ve kabuk ayarları profiller arasında ortaktır.
 - **Dosyalar** ile klasörleri ve 512 KB altındaki metin dosyalarını görüntüleyin. Bir dosyayı mesaja eklemeden önce içerdiği gizli bilgileri kontrol edin.
@@ -49,4 +49,28 @@ gpcode limits
 gpcode
 ```
 
-Özel veri yolu için GPCODE_DATA ayarlanabilir. Bu sürümde uzak sunucu, telefon istemcisi, fiziksel cihaz yönetimi ve cihazı doğrudan yöneten ajan araçları bulunmaz.
+Özel veri yolu için GPCODE_DATA ayarlanabilir.
+
+## 0.4 · Kalıcı sohbetler
+
+GpCode masaüstünde Codex sohbetlerini profil, hesap ve proje yoluna göre ayırır. Sohbet menüsü ile önceki mesajları açın. Sonraki mesaj gönderilirken uygulama Codex oturumunu `thread/resume` ile sürdürür. Kayıp bir Codex kaydı yerine sessizce yeni oturum açılmaz. 0.3 sürümünün bellekte kalmış geçici sohbetleri geri alınamaz.
+
+Mesaj metinleri, başlıklar ve model seçimi profilin CODEX_HOME dizinindeki history-*.json dosyalarında yerel olarak, ek şifreleme olmadan tutulur. Codex kendi oturum kayıtlarını da saklar. Bu kayıtlar hassas proje verisi ve görüntüler içerebilir. Yerel profili silmek GpCode içindeki profil geçmişini de siler.
+
+## Telefon ve uzaktan erişim
+
+1. Güncel Codex CLI ile oturum açın. Mac ve telefonu aynı güvenilir özel IPv4 ağına veya birbirine erişebilen bir VPN'e bağlayın. İnternet üzerinden erişim için örneğin her iki cihazda Tailscale kullanabilirsiniz. Mac açık kalmalıdır.
+2. Mac’te **Codex aç → Telefon** menüsünde yerel IP veya VPN IP’sini seçin. Düzenleme ve cihaz izinlerini kapatın. **QR kodu oluştur** düğmesine basın. Yalnızca seçilen IP üzerinde rastgele bir HTTPS portu açılır. QR bağlantısını paylaşmayın.
+3. Telefon kamerasından iki dakika içinde QR kodunu açın. Varsayılan olarak her bağlantıda yeni bir yerel TLS sertifikası üretilir. Uyarı çıkarsa SHA-256 parmak izini Mac ile karşılaştırın. Doğrulayamıyorsanız devam etmeyin. Güvenilir özel sertifika kullanmak için Mac'te GPCODE_TLS_CERT ve GPCODE_TLS_KEY ortam değişkenlerine PEM dosyalarının yollarını verin. Sertifika seçili IP'yi kapsamalıdır.
+4. Mac’te istemci IP’sini kontrol edip onaylayın. Tek kullanımlık kod bir tarayıcı oturumu açar. Mobil web istemcisinden sohbet değiştirebilir, model ve kota bilgilerini görebilir, mesaj gönderebilir veya çalışan yanıtı durdurabilirsiniz. Tarayıcı sekmesini kapatırsanız yeniden eşleştirin. Yerel iOS veya Android uygulaması gerekmez.
+5. **Telefon bağlı → Bağlantıyı kes** ile erişimi iptal edin. Oturum en fazla bir saat sürer. Profil veya proje değişimi ve uygulamanın kapatılması da bağlantıyı keser.
+
+Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabilir. Codex'e gönderilen mesajlarla okunabilir dosyalara erişilebilir. Yalnızca kendi telefonunuzu eşleyin. Uzak istemciye doğrudan terminal, Git, yazma izni veya cihaz kumandası sunulmaz. İnternete port yönlendirmeyin.
+
+## Codex ile emülatör kontrolü
+
+**Cihaz** panelinde açık bir test cihazı seçin. **Codex’e cihaz izni ver** ile bir yanıt boyunca erişimi onaylayın. Örneğin “Ekranı incele, Ayarlar sekmesine dokun ve sonucu kontrol et” yazın. Tek yanıt birden çok araç çağrısı içerebilir. Ekran görüntüleri OpenAI’a gönderilebilir. Gerçek kullanıcı verisi içeren cihaz kullanmayın. İzni panelden geri alabilirsiniz. İzin, yanıt bittiğinde ya da sohbet veya profil değişince kapanır.
+
+- Android Emulator için adb ile ekran, dokunma, kaydırma, ana ekran, geri ve son uygulamalar desteklenir.
+- iOS Simulator için Xcode ile ekran ve tema değişimi desteklenir. Codex ile dokunma ve kaydırma için ayrıca Facebook idb ve çalışan idb_companion gerekir. idb komutu PATH üzerinde olmalıdır. iOS koordinatları point cinsindendir.
+- Codex’in deneysel dinamik araç desteği kullanılır. Eski CLI sürümlerini güncelleyin. Bu izin yalnızca GpCode cihaz aracını sınırlar. Kullanıcı terminali ve Codex’in kabuk araçları kendi işletim sistemi izinleriyle çalışır.

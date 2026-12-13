@@ -60,11 +60,11 @@ function draw() {
   );
 }
 gp.listen((s) => {
-  if (current) drafts.set(current.id, $("#prompt").value);
+  if (current) drafts.set(draftKey(), $("#prompt").value);
   resetPanel(s);
   state = s;
   current = s.profiles.find((p) => p.id === s.active);
-  $("#prompt").value = drafts.get(current?.id) || "";
+  $("#prompt").value = drafts.get(draftKey()) || "";
   $("#cx").hidden = !current || !s.mode;
   $("#mode").textContent = s.mode ? "ChatGPT web aç" : "Codex aç";
   $("#reload").hidden = s.mode;
@@ -76,6 +76,10 @@ gp.listen((s) => {
 });
 setInterval(() => state && draw(), 30000);
 const drafts = new Map();
+function draftKey() {
+  const s = state?.sessions[current?.id];
+  return JSON.stringify([current?.id, current?.folder, s?.status, s?.index]);
+}
 function summary(s) {
   if (!s?.connected) return s?.status || "Codex aç";
   return s.limits.length
@@ -89,6 +93,12 @@ function display() {
   if (!current || !state.mode) return;
   const s = state.sessions[current.id];
   if (!s) return;
+  $("#notice").textContent =
+    s.historyError ||
+    (s.device ? "Cihaz izni açık · " + s.device + " · tek yanıt" : "");
+  $("#arm").textContent = s.device
+    ? "Cihaz iznini kaldır"
+    : "Codex’e cihaz izni ver";
   $("#project").textContent = current.folder?.split("/").pop() || "Proje aç";
   $("#project").title = current.folder || "";
   $("#write").disabled = !current.folder || s.busy;
@@ -145,7 +155,13 @@ function display() {
 }
 gp.codex((id, s) => {
   if (!state) return;
+  const before = draftKey();
+  if (current?.id === id) drafts.set(before, $("#prompt").value);
   state.sessions[id] = s;
+  if (current?.id === id && before !== draftKey()) {
+    setImage(null);
+    $("#prompt").value = drafts.get(draftKey()) || "";
+  }
   if (current?.id === id) display();
   if (state.mode) draw();
 });
@@ -164,12 +180,13 @@ $("#refresh").onclick = () => action("cx-refresh");
 $("#models").onchange = (e) => action("cx-model", { model: e.target.value });
 $("#send").onclick = async () => {
   const text = $("#prompt").value,
-    id = current.id;
+    id = current.id,
+    key = draftKey();
   if (text.trim() && (await action("cx-send", { text, image: attachment }))) {
-    if (current?.id === id) setImage(null);
-    if (current?.id === id && $("#prompt").value === text)
+    if (draftKey() === key) setImage(null);
+    if (draftKey() === key && $("#prompt").value === text)
       $("#prompt").value = "";
-    else if (drafts.get(id) === text) drafts.delete(id);
+    else if (drafts.get(key) === text) drafts.delete(key);
   }
 };
 $("#prompt").onkeydown = (e) => {

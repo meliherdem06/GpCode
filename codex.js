@@ -1,3 +1,5 @@
+const History = require("./history");
+const agentDevice = require("./agent-device");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -38,8 +40,21 @@ class Client {
     status: "Bağlanıyor…",
   };
   chats = [];
+  restore = new Set();
+  persist() {
+    try {
+      this.history?.save(this);
+    } catch {
+      this.state.historyError = "Sohbet kaydedilemedi";
+    }
+  }
+  setDevice(device) {
+    this.device = device;
+    this.update({ device: device?.label || null });
+  }
   switchChat(index) {
     if (this.state.busy) throw Error("busy");
+    this.setDevice(null);
     const s = this.state;
     this.chats[s.index] = { thread: this.thread, messages: s.messages };
     if (index === -1)
@@ -47,6 +62,7 @@ class Client {
     const chat = this.chats[index];
     if (!chat) throw Error("chat");
     this.thread = chat.thread;
+    this.state.historyError = null;
     this.update({
       index,
       messages: chat.messages,
@@ -55,7 +71,9 @@ class Client {
       ),
     });
   }
-  constructor(home, notify, launch = spawn, folder) {
+  constructor(home, notify, launch = spawn, folder, desktop = false) {
+    this.home = home;
+    this.desktop = desktop;
     this.folder = folder;
     this.state.index = 0;
     this.state.titles = ["Sohbet 1"];
@@ -92,6 +110,8 @@ class Client {
       } catch {
         return;
       }
+      if (m.method === "item/tool/call" && m.id != null)
+        return agentDevice.respond(this, m);
       if (m.method && m.id != null)
         return this.write({
           id: m.id,
@@ -123,6 +143,7 @@ class Client {
   }
   fail(status) {
     if (this.dead) return;
+    this.persist();
     this.dead = true;
     clearTimeout(this.debounce);
     clearInterval(this.timer);
@@ -132,11 +153,14 @@ class Client {
   }
   update(next) {
     Object.assign(this.state, next);
+    if (next.index !== undefined || next.busy === false || next.model)
+      this.persist();
     this.notify(this.state);
   }
   async start() {
     await this.rpc("initialize", {
-      clientInfo: { name: "gpcode", title: "GpCode", version: "0.3.0" },
+      capabilities: { experimentalApi: true },
+      clientInfo: { name: "gpcode", title: "GpCode", version: "0.4.0" },
     });
     this.write({ method: "initialized" });
     await this.refresh();
@@ -146,6 +170,33 @@ class Client {
   }
   async refresh() {
     const { account } = await this.rpc("account/read", { refreshToken: false });
+    const identity = account?.email || account?.type;
+    if (this.desktop && identity !== this.identity) {
+      this.persist();
+      this.history = null;
+      this.identity = identity;
+      this.chats = [];
+      this.thread = null;
+      this.restore.clear();
+      this.device = null;
+      Object.assign(this.state, {
+        messages: [],
+        index: 0,
+        titles: ["Sohbet 1"],
+        model: null,
+        device: null,
+        writable: false,
+      });
+      if (identity) {
+        const history = new History(this.home, this.folder, identity);
+        try {
+          history.load(this);
+          this.history = history;
+        } catch {
+          this.state.historyError = "Sohbet arşivi okunamadı";
+        }
+      }
+    }
     if (!account)
       return this.update({
         status: "ChatGPT ile giriş yap",
@@ -226,6 +277,8 @@ class Client {
       this.notify(this.state);
     }
     if (method === "turn/completed") {
+      this.device = null;
+      this.state.device = null;
       this.turn = null;
       if (p.turn.status === "failed")
         messages.push({
@@ -252,6 +305,25 @@ class Client {
     this.choose(model);
     this.update({ busy: true });
     try {
+      if (this.restore.has(this.thread)) {
+        try {
+          await this.rpc("thread/resume", {
+            threadId: this.thread,
+            cwd: this.folder,
+            model,
+            approvalPolicy: "never",
+            sandbox: "read-only",
+          });
+        } catch (err) {
+          this.update({
+            historyError:
+              "Codex bu sohbeti sürdüremedi. Önceki mesajları okuyabilir veya yeni bir sohbet açabilirsin.",
+          });
+          throw err;
+        }
+        this.state.historyError = null;
+        this.restore.delete(this.thread);
+      }
       if (!this.thread)
         this.thread = (
           await this.rpc("thread/start", {
@@ -259,12 +331,14 @@ class Client {
             approvalPolicy: "never",
             cwd: this.folder,
             sandbox: this.state.writable ? "workspace-write" : "read-only",
-            ephemeral: true,
+            ephemeral: !this.desktop,
+            dynamicTools: this.desktop ? [agentDevice.spec] : undefined,
           })
         ).thread.id;
       if (!this.state.messages.length)
         this.state.titles[this.state.index] = text.slice(0, 35);
       this.state.messages.push({ user: true, text, model });
+      this.persist();
       this.notify(this.state);
       await this.rpc("turn/start", {
         threadId: this.thread,
@@ -285,7 +359,8 @@ class Client {
             : { type: "readOnly", networkAccess: false },
       });
     } catch (e) {
-      this.update({ busy: false });
+      this.device = null;
+      this.update({ busy: false, device: null });
       throw e;
     }
   }

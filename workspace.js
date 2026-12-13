@@ -130,4 +130,9 @@ async function work(win, p, home, d) {
     return { text: await fs.readFile(file, "utf8") };
   }
 }
-module.exports = { work, terminal, close };
+module.exports = {
+  work,
+  terminal,
+  close,
+  selected: (id, index) => devices.get(id)?.[index],
+};
