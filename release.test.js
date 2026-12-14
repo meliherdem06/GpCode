@@ -116,3 +116,25 @@ test("dictation defaults to local, returns only final text once and drops cancel
   );
   assert.ok(children.every((c) => c.dead));
 });
+test("sign executable code and bundles, leave Electron resources sealed by the enclosing bundle", (t) => {
+  const fs = require("node:fs"),
+    path = require("node:path"),
+    os = require("node:os");
+  const { resourceOnly } = require("./mac/sign.cjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gp-sign-"));
+  t.after(() => fs.rmSync(dir, { force: true, recursive: true }));
+  assert.equal(resourceOnly(dir), false);
+  for (const [file, header, expected] of [
+    ["locale.pak", "0500000001000000", true],
+    ["snapshot.bin", "00000000", true],
+    ["GpCode.icns", "69636e73", true],
+    ["codex", "cffaedfe", false],
+    ["native.node", "cafebabe", false],
+    ["helper", "cafebabf", false],
+  ]) {
+    const target = path.join(dir, file);
+    fs.writeFileSync(target, Buffer.from(header, "hex"));
+    assert.equal(resourceOnly(target), expected, file);
+  }
+  assert.throws(() => resourceOnly(path.join(dir, "missing")), /ENOENT/);
+});

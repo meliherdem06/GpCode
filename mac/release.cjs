@@ -95,21 +95,7 @@ async function main() {
     const app = path.resolve("dist", "GpCode-darwin-" + arch, "GpCode.app");
     const { zip, feed } = names(arch, version);
     const file = path.join(folder, zip);
-    const helper = path.join(app, "Contents/Helpers/GpDictate");
-    fs.accessSync(helper, fs.constants.X_OK);
-    await sign({
-      app,
-      identity: id,
-      platform: "darwin",
-      preAutoEntitlements: false,
-      preEmbedProvisioningProfile: false,
-      optionsForFile: (target) => ({
-        hardenedRuntime: true,
-        ...(target === helper
-          ? { entitlements: ["com.apple.security.device.audio-input"] }
-          : {}),
-      }),
-    });
+    await sign(require("./sign.cjs").signingOptions(app, id));
     run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app);
     bundleZip(app, file);
     const result = JSON.parse(

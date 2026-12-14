@@ -43,6 +43,8 @@ jobs:
           arch=$(node -p process.arch)
           export PATH="$PWD/dist/GpCode-darwin-$arch/GpCode.app/Contents/Resources/codex/bin:$PATH"
           node mac/check-login.cjs
+      - name: Sign and verify both Mac bundles with a temporary ad hoc signature
+        run: node mac/check-sign.cjs
       - name: Boot, preview, reopen and shut down an iPhone Simulator
         timeout-minutes: 7
         run: node mac/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"

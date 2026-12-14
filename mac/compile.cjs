@@ -44,7 +44,7 @@ if (process.platform === "darwin") {
       : ["arm64", "x64"]) {
       const contents = path.join(
         root,
-        "dist",
+        process.argv.includes("--native") ? "dist/dev" : "dist",
         "GpCode-darwin-" + arch,
         "GpCode.app",
         "Contents",
