@@ -46,8 +46,18 @@ async function discover(exec = run) {
   const running = new Set();
   try {
     for (const [, id] of (await exec(adb, ["devices"])).matchAll(
-      /^(emulator-\d+)\s+device\b/gm,
+      /^([^\s]+)\s+device\b/gm,
     )) {
+      if (!/^emulator-\d+$/.test(id)) {
+        devices.push({
+          kind: "android",
+          id,
+          label: "Android USB/Wi-Fi · " + id,
+          physical: true,
+          on: true,
+        });
+        continue;
+      }
       const label = (
         await exec(adb, ["-s", id, "emu", "avd", "name"]).catch(() => id)
       ).split(/\r?\n/)[0];
@@ -93,6 +103,8 @@ async function control(d, op, data) {
   }
   if (!d.on) throw Error("Cihaz kapalı");
   const android = (...args) => run(adb, ["-s", id, ...args]);
+  if (d.physical && op === "shutdown")
+    throw Error("Fiziksel cihaz kapatılamaz");
   if (op === "shutdown")
     return ios
       ? run("xcrun", ["simctl", "shutdown", id])
@@ -108,6 +120,16 @@ async function control(d, op, data) {
     if (buf.toString("ascii", 1, 4) !== "PNG") throw Error("Görüntü alınamadı");
     return "data:image/png;base64," + buf.toString("base64");
   }
+  if (ios && op === "gesture") {
+    const scale = Number(data.scale);
+    if (![1, 2, 3].includes(scale)) throw Error("Ölçek geçersiz");
+    return require("./agent-device").execute(d, {
+      action: data.points.length === 2 ? "tap" : "swipe",
+      points: data.points.map((n) => Math.round(n / scale)),
+    });
+  }
+  if (ios && op === "home")
+    return run("idb", ["ui", "button", "HOME", "--udid", id]);
   if (ios && ["dark", "light"].includes(op))
     return run("xcrun", ["simctl", "ui", id, "appearance", op]);
   if (!ios) {

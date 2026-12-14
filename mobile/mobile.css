@@ -75,3 +75,17 @@ article.mine {
   background: #203c37;
   margin-left: 10%;
 }
+details {
+  font-size: 13px;
+  color: #9cbbb8;
+}
+details pre {
+  max-height: 20vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+main button {
+  padding: 9px;
+  font-size: 14px;
+}

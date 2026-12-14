@@ -59,6 +59,13 @@ async function work(win, p, home, d) {
   if (d.kind === "device") {
     if (d.op === "list") {
       const result = await discover();
+      if (
+        result.devices.some((d) => d.physical) &&
+        !confirm(
+          "ADB ile bağlı fiziksel cihazların ekranını görüntülemeye ve kontrolüne izin verilsin mi?",
+        )
+      )
+        result.devices = result.devices.filter((d) => !d.physical);
       devices.set(p.id, result.devices);
       return result;
     }
@@ -95,6 +102,13 @@ async function work(win, p, home, d) {
       await git("worktree", "add", "-b", branch, target, "HEAD");
       return "Proje aç ile bu klasörü seçebilirsin: " + target;
     }
+    if (d.op === "log") return git("log", "-100", "--oneline", "--decorate");
+    if (d.op === "compare") {
+      const base = d.branch?.trim() || "main";
+      if (!/^[a-zA-Z0-9_][a-zA-Z0-9_./-]*$/.test(base) || base.includes(".."))
+        throw Error("Geçersiz dal");
+      return git("diff", "--no-ext-diff", base + "...HEAD", "--");
+    }
     if (d.op === "pr") return run("gh", ["pr", "create", "--web"], { cwd });
     return (
       (await git("status", "--short", "--branch")) +
@@ -127,7 +141,7 @@ async function work(win, p, home, d) {
           })),
       };
     if (!stat.isFile() || stat.size > 512000) throw Error("Dosya çok büyük");
-    return { text: await fs.readFile(file, "utf8") };
+    return { text: require("./review").source(cwd, d.file).text };
   }
 }
 module.exports = {

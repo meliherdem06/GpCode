@@ -5,7 +5,8 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
   />
-  <title>GpCode</title>
+  <title>GpCode</title
+  ><link rel="icon" href="mobile/icon.svg" />
   <link rel="stylesheet" href="node_modules/@xterm/xterm/css/xterm.css" />
   <style>
     * {
@@ -257,14 +258,15 @@
     }
     #notice:empty {
       display: none;
-    }
-  </style>
+    }</style
+  ><link rel="stylesheet" href="studio.css" />
   <aside>
     <h2><b>⌘</b> GpCode</h2>
     <button id="add" class="primary">＋ Hesap ekle</button>
     <nav></nav>
     <section hidden>
-      <button id="mode" class="primary">Codex aç</button
+      <button id="overview" hidden>Hesaplar ve kotalar</button
+      ><button id="mode" class="primary">Codex aç</button
       ><button id="edit">Profil ve web limiti</button>
       <button id="reload">ChatGPT ana sayfasını aç</button>
     </section>
@@ -294,6 +296,20 @@
       ⌘1 – ⌘9 ile hesap değiştir. Web modunda modeli ChatGPT menüsünden seç. Web
       modeli ve limit bilgilerini sen güncellersin.
     </p>
+    <details>
+      <summary>Görünüm ve güncelleme</summary>
+      <select id="theme">
+        <option value="night">Gece</option>
+        <option value="day">Gündüz</option>
+        <option value="ocean">Okyanus</option>
+      </select>
+      <label
+        >Metin boyutu<input id="size" type="range" min="12" max="20" value="14"
+      /></label>
+      <small id="release">GpCode 0.5.0</small
+      ><button id="check">Güncelleme denetle</button
+      ><button id="releases">GitHub sürümleri ↗</button>
+    </details>
   </aside>
   <div id="cx" hidden>
     <div class="row">
@@ -304,7 +320,9 @@
       <button data-open="terms">Terminal</button
       ><button data-open="files">Dosyalar</button
       ><button data-open="git">Git</button
-      ><button data-open="device">Cihaz</button>
+      ><button data-open="device">Cihaz</button
+      ><button data-open="web">Web</button
+      ><button data-open="tasks" id="taskLabel">Görevler</button>
     </div>
     <header>
       <b>Codex</b><span id="account"></span><button id="refresh">Yenile</button>
@@ -318,9 +336,12 @@
       ><button id="stop" hidden>Durdur</button>
     </div>
     <small id="notice"></small>
+    <div id="questions" hidden></div>
     <div id="log"></div>
     <div class="row">
-      <button id="attach">Görsel ekle</button
+      <button id="plan">Plan</button><button id="voice">Dikte</button
+      ><button id="queue">Sıraya al</button
+      ><button id="attach">Görsel ekle</button
       ><input
         type="file"
         hidden
@@ -339,10 +360,56 @@
     <div id="tabs" class="row" hidden>
       <button id="quote">Seçimi ekle</button
       ><select id="tabsList"></select
-      ><button id="plus">＋ Terminal</button><button id="kill">Kapat</button>
+      ><button id="split">Böl</button><button id="plus">＋ Terminal</button
+      ><button id="kill">Kapat</button>
+    </div>
+    <div id="web" hidden>
+      <div class="row">
+        <input id="url" value="http://localhost:3000" /><button id="visit">
+          Aç
+        </button>
+      </div>
+      <div class="row">
+        <button data-web="back">←</button><button data-web="forward">→</button
+        ><button data-web="reload">Yenile</button
+        ><button data-web="capture">Görsel ekle</button
+        ><button data-web="tools">DevTools</button>
+      </div>
+      <div class="row">
+        <input id="find" type="search" placeholder="Sayfada bul" /><button
+          data-web="find"
+        >
+          Sonraki
+        </button>
+      </div>
+      <div id="viewport"></div>
+    </div>
+    <div id="tasks" hidden>
+      <h3>Plan</h3>
+      <div id="steps"></div>
+      <div class="row">
+        <b>Görev kuyruğu</b><button id="pause">Duraklat</button>
+      </div>
+      <div id="queued"></div>
+      <h3>Paralel GPT ajanları</h3>
+      <small
+        >Her satıra ayrı bir görev yaz. En fazla dört ajan seçili modelle ve
+        salt okunur çalışır. Ana sohbeti görmezler.</small
+      >
+      <textarea
+        id="prompts"
+        rows="4"
+        placeholder="Test kapsamını incele&#10;README içeriğini değerlendir"
+      ></textarea
+      ><button class="primary" id="parallel">Paralel başlat</button>
+      <div id="jobs"></div>
     </div>
     <div id="terms" hidden></div>
     <div id="git" hidden>
+      <div class="row">
+        <button data-git="log">Son 100 commit</button
+        ><button data-git="compare">Dal farkı</button>
+      </div>
       <div class="row">
         <button data-git="status">Yenile</button
         ><button data-git="stage">Tümünü hazırla</button
@@ -369,7 +436,23 @@
       <button id="root">Proje kökü</button>
       <div id="tree"></div>
       <button id="include">Dosyayı mesaja ekle</button>
-      <pre id="source"></pre>
+      <div id="editbox" hidden>
+        <small id="filename"></small>
+        <div class="row">
+          <button id="savefile">Kaydet ⌘S</button
+          ><button id="undoedit">Geri al</button
+          ><button id="lines">Satırları incele</button>
+        </div>
+        <div id="code"></div>
+        <div id="changes" hidden>
+          <div class="row">
+            <button id="stageLines">Seçimi hazırla</button
+            ><button id="undoLines">Seçimi geri al</button>
+          </div>
+          <div id="lineList"></div>
+        </div>
+      </div>
+      <pre id="source" hidden></pre>
     </div>
     <div id="device" hidden>
       <select id="devices"></select>
@@ -387,11 +470,27 @@
         ><button data-device="recents">Son</button>
       </div>
       <div class="row" id="ios">
+        <select id="scale" title="iOS ekran ölçeği">
+          <option value="3">3×</option>
+          <option value="2">2×</option>
+          <option value="1">1×</option></select
+        ><button data-device="home">Ana ekran</button>
         <button data-device="light">Açık tema</button
         ><button data-device="dark">Koyu tema</button>
       </div>
     </div>
   </div>
+  <dialog id="accounts">
+    <div class="row">
+      <b>Hesaplar ve kotalar</b><button id="done">Kapat</button>
+    </div>
+    <select id="routeModel"></select
+    ><small
+      >Öneri, modeli destekleyen boş hesaplar arasındaki en yüksek minimum kota
+      yüzdesine göre belirlenir. Kotalar hesap düzeyinde olabilir.</small
+    >
+    <div id="rows"></div>
+  </dialog>
   <dialog id="pairing">
     <div class="row">
       <b>Telefon bağlantısı</b><button id="dismiss">Gizle</button>
@@ -416,6 +515,10 @@
   <script src="status.js"></script>
   <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>
   <script src="node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="node_modules/ace-builds/src-min-noconflict/ace.js"></script>
+  <script src="node_modules/ace-builds/src-min-noconflict/ext-modelist.js"></script>
+  <script src="routing.js"></script>
   <script src="ui.js"></script>
   <script src="panel.js"></script>
+  <script src="studio.js"></script>
 </html>

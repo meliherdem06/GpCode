@@ -16,6 +16,9 @@ let win,
   active;
 const { Client } = require("./codex");
 const workspace = require("./workspace");
+let browser, upgrade;
+const tasks = require("./tasks"),
+  review = require("./review");
 const clients = new Map();
 let mode = false;
 if (process.platform === "darwin")
@@ -153,6 +156,7 @@ function select(id) {
     disconnect();
     clients.get(active)?.setDevice(null);
   }
+  if (active !== id || !mode) browser?.("close");
   active = id;
   for (const [key, v] of views) v.setVisible(!mode && key === id);
   if (mode) {
@@ -169,12 +173,82 @@ async function command(event, op, data) {
     event.senderFrame !== win.webContents.mainFrame
   )
     return;
+  if (op === "updates") return upgrade(data.op);
   const p = profiles.find((x) => x.id === data?.id);
   if (op === "mode" && p) {
     mode = !mode;
     select(p.id);
   }
   if (p && mode && active === p.id) {
+    if (op === "browser") return browser(data.op, data);
+    if (op === "dictate") {
+      Menu.sendActionToFirstResponder("startDictation:");
+      return;
+    }
+    if (op === "loadAccounts") {
+      for (const profile of profiles) connect(profile.id);
+      render();
+      return;
+    }
+    if (op === "move") {
+      const target = profiles.find((x) => x.id === data.target);
+      if (!target) throw Error("Hesap seç");
+      const c = connect(target.id);
+      await c.ready;
+      if (
+        !c.state.connected ||
+        c.state.busy ||
+        !c.state.models.some((m) => m.id === data.model)
+      )
+        throw Error("Hesap veya model kullanılamıyor");
+      if (data.copy) {
+        const from = clients.get(p.id);
+        if (!from || from.state.busy || link || starting)
+          throw Error("Uzak bağlantıyı kapat ve yanıtı bekle");
+        if (
+          dialog.showMessageBoxSync(win, {
+            message: "Sohbet metni diğer hesaba kopyalansın mı?",
+            detail:
+              p.label +
+              " → " +
+              target.label +
+              " (" +
+              c.state.status +
+              ")\n" +
+              from.state.messages.length +
+              " kayıt. Metinler hedef hesabın yeni sohbetinde saklanır. Görseller ve araç kayıtları taşınmaz. Hedef proje: " +
+              (target.folder || "Seçilmedi"),
+            buttons: ["Vazgeç", "Kopyala"],
+            cancelId: 0,
+          }) !== 1
+        )
+          return;
+        await tasks.transfer(from, c, data.model);
+      } else c.choose(data.model);
+      select(target.id);
+      return;
+    }
+    if (op === "editor" && p.folder) {
+      if (data.op === "save")
+        return review.save(p.folder, data.file, data.base, data.text);
+      if (
+        data.op === "undo" &&
+        dialog.showMessageBoxSync(win, {
+          message: "Seçilen satırlar Git dizinindeki hâline döndürülsün mü?",
+          detail: data.file,
+          buttons: ["Vazgeç", "Geri al"],
+          cancelId: 0,
+        }) !== 1
+      )
+        return null;
+      return review.review(
+        p.folder,
+        data.file,
+        data.op,
+        data.selected,
+        data.version,
+      );
+    }
     if (op === "networks") return remote.addresses();
     if (op === "pair") return pair(p, data.host);
     if (op === "disconnect") return disconnect();
@@ -185,7 +259,7 @@ async function command(event, op, data) {
         c.setDevice(null);
         return;
       }
-      if (c.state.busy || link || starting)
+      if (c.state.busy || c.state.plan || link || starting)
         throw Error("Önce uzak bağlantıyı kapat ve yanıtın bitmesini bekle");
       const d = workspace.selected(p.id, data.index);
       if (!d?.on) throw Error("Açık bir cihaz seç");
@@ -203,7 +277,12 @@ async function command(event, op, data) {
     }
     if (op === "work") return workspace.work(win, p, home(p.id), data);
     if (op === "folder") {
-      if (clients.get(p.id)?.state.busy) throw Error("Önce yanıtı durdur");
+      if (
+        clients.get(p.id)?.state.jobs.some((j) => j.status === "running") ||
+        clients.get(p.id)?.state.queue.length ||
+        clients.get(p.id)?.state.busy
+      )
+        throw Error("Önce yanıtı durdur");
       const result = await dialog.showOpenDialog(win, {
         properties: ["openDirectory"],
         message:
@@ -228,6 +307,7 @@ async function command(event, op, data) {
         }) !== 1
       )
         return;
+      browser("close");
       disconnect();
       workspace.close(p.id);
       clients.get(p.id)?.fail("Proje değişti");
@@ -240,6 +320,31 @@ async function command(event, op, data) {
   if (op.startsWith("cx-") && p && mode && active === p.id) {
     const c = connect(p.id);
     await c.ready;
+    if (op === "cx-plan" && !c.state.busy && !c.state.queue.length) {
+      c.setDevice(null);
+      c.update({ plan: !c.state.plan, writable: false, steps: [] });
+    }
+    if (op === "cx-queue") tasks.enqueue(c, data.text);
+    if (op === "cx-remove") {
+      c.state.queue.splice(data.index, 1);
+      c.update({ paused: !!c.state.queue.length && c.state.paused });
+    }
+    if (op === "cx-pause") {
+      c.update({ paused: !c.state.paused });
+      tasks.drain(c);
+    }
+    if (op === "cx-parallel") await tasks.parallel(c, data.prompts);
+    if (op === "cx-cancel") await tasks.cancel(c, data.index);
+    if (op === "cx-reply" && c.state.question) {
+      const answers = Object.fromEntries(
+        c.state.question.questions.map((q, i) => [
+          q.id,
+          { answers: [data.answers[i] || ""] },
+        ]),
+      );
+      c.write({ id: c.state.question.id, result: { answers } });
+      c.update({ question: null });
+    }
     if (op === "cx-login" && !c.state.connected) {
       const { authUrl } = await c.rpc("account/login/start", {
         type: "chatgpt",
@@ -254,7 +359,13 @@ async function command(event, op, data) {
     if (op === "cx-thread") c.switchChat(data.index);
     if (op === "cx-stop" && c.turn)
       await c.rpc("turn/interrupt", { threadId: c.thread, turnId: c.turn });
-    if (op === "cx-write" && p.folder && !c.state.busy) {
+    if (
+      op === "cx-write" &&
+      p.folder &&
+      !c.state.plan &&
+      !c.state.queue.length &&
+      !c.state.busy
+    ) {
       if (link || starting) throw Error("Uzak bağlantıyı kapat");
       const writable = !c.state.writable;
       if (
@@ -299,6 +410,7 @@ async function command(event, op, data) {
       }) !== 1
     )
       return;
+    browser("close");
     disconnect();
     workspace.close(p.id);
     const client = clients.get(p.id);
@@ -342,6 +454,8 @@ app.whenReady().then(() => {
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  browser = require("./desktop").preview(win);
+  upgrade = require("./desktop").updates(win);
   ipcMain.handle("command", command);
   win.on("resize", layout);
   win.on("closed", () => app.quit());

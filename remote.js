@@ -147,7 +147,7 @@ async function serve(host, client, approve, onClose = () => {}) {
           if (
             s.device ||
             s.writable ||
-            (s.busy && op !== "stop") ||
+            (s.busy && !["stop", "queue", "pause"].includes(op)) ||
             s.index !== index
           )
             return send(409, {});
@@ -158,6 +158,13 @@ async function serve(host, client, approve, onClose = () => {}) {
             target < s.titles.length
           )
             client.switchChat(target);
+          else if (op === "plan" && !s.queue?.length)
+            client.update({ plan: !s.plan, steps: [] });
+          else if (op === "pause") {
+            client.update({ paused: !s.paused });
+            require("./tasks").drain(client);
+          } else if (op === "queue" && typeof text === "string")
+            require("./tasks").enqueue(client, text);
           else if (op === "model") client.choose(model);
           else if (op === "send" && typeof text === "string" && text.trim())
             await client.send(text);
@@ -176,6 +183,12 @@ async function serve(host, client, approve, onClose = () => {}) {
           model: s.model,
           limits: s.limits,
           busy: s.busy,
+          plan: s.plan,
+          steps: s.steps,
+          paused: s.paused,
+          queue: s.queue,
+          jobs: s.jobs,
+          needsReply: !!s.question,
           locked: !!(s.device || s.writable),
         });
       } catch {

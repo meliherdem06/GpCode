@@ -1,0 +1,177 @@
+body {
+  --surface: #191f24;
+  --field: #212930;
+  --muted: #aabbbf;
+  --accent: #80e1c3;
+  --fg: #edf4f4;
+  --bg: #101518;
+  --border: #364349;
+  --mine: #203a36;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: var(--size, 14px);
+}
+body.day {
+  --surface: #f2f5f5;
+  --field: white;
+  --muted: #41535b;
+  --fg: #142e33;
+  --bg: #fcfdfd;
+  --accent: #097358;
+  --border: #cad9dd;
+  --mine: #daf4ed;
+}
+body.ocean {
+  --surface: #101e36;
+  --field: #172c49;
+  --bg: #0a1428;
+  --mine: #163f60;
+  --accent: #8ed5ff;
+  --border: #365274;
+}
+aside,
+#panel,
+dialog {
+  background: var(--surface);
+  color: var(--fg);
+}
+button,
+input,
+textarea,
+select {
+  background: var(--field);
+  color: var(--fg);
+  border-color: var(--border);
+}
+button:hover,
+button.selected,
+#log .mine {
+  background: var(--mine);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+small,
+label,
+p,
+#problem {
+  color: var(--muted);
+}
+b {
+  color: var(--accent);
+}
+#cx {
+  gap: 4px;
+}
+#cx .row button {
+  padding: 7px 4px;
+}
+#cx .row {
+  flex-wrap: wrap;
+}
+#cx .row [data-open] {
+  min-width: 63px;
+}
+#panel .row button {
+  min-width: 55px;
+}
+#cx #models,
+#cx #chats,
+#cx #prompt {
+  padding: 8px;
+}
+#cx #log {
+  min-height: 120px;
+}
+#cx #limits {
+  max-height: 62px;
+}
+#limits progress {
+  height: 6px;
+}
+#panel #terms {
+  display: flex;
+  gap: 7px;
+  flex-direction: column;
+}
+#terms .screen {
+  flex: 1;
+}
+#web {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+#web #url {
+  flex: 4;
+}
+#viewport {
+  flex: 1;
+  min-height: 180px;
+}
+#tree {
+  max-height: 26vh;
+  overflow: auto;
+}
+#code {
+  height: 44vh;
+  border: 1px solid var(--border);
+  font-size: var(--size, 14px);
+}
+#accounts {
+  width: min(620px, 90vw);
+  max-width: 90vw;
+  max-height: 85vh;
+}
+#rows article,
+#tasks article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+#tasks article pre {
+  max-height: 30vh;
+  overflow: auto;
+}
+details {
+  margin: 16px 0;
+}
+summary {
+  cursor: pointer;
+}
+#lineList label {
+  display: block;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.6 monospace;
+}
+#lineList input {
+  width: auto;
+  margin-right: 5px;
+}
+.plus {
+  background: #29956535;
+}
+.minus {
+  background: #d85f6238;
+}
+#questions {
+  max-height: 200px;
+  overflow: auto;
+}
+#plan.selected {
+  color: var(--accent);
+}
+#cx .row:has([data-open]) {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#cx .row [data-open] {
+  min-width: 0;
+  font-size: 11px;
+}
+#panel:has(#web:not([hidden])) {
+  overflow: hidden;
+}

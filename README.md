@@ -33,7 +33,7 @@ Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-se
 
 ### Cihaz gereksinimleri
 
-- iOS için Xcode ve kurulu bir Simulator runtime gerekir. Başlatma, kapatma, ekran önizlemesi ve açık/koyu tema desteklenir. Dokunma işlemleri için Apple Simulator penceresini kullanın.
+- iOS için Xcode ve kurulu bir Simulator runtime gerekir. Başlatma, kapatma, ekran önizlemesi ve açık/koyu tema desteklenir. idb kurulu değilse dokunma işlemleri için Apple Simulator penceresini kullanın.
 - Android için Android Studio'da bir AVD oluşturun. SDK Platform-Tools ve Android Emulator kurun. Varsayılan konum `~/Library/Android/sdk`. Alternatif olarak ANDROID_HOME veya ANDROID_SDK_ROOT ayarlayın. Önizlemede tıklama, sürükleme, geri, ana ekran ve son uygulamalar desteklenir.
 
 ### Terminalden kullanım
@@ -74,3 +74,30 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 - Android Emulator için adb ile ekran, dokunma, kaydırma, ana ekran, geri ve son uygulamalar desteklenir.
 - iOS Simulator için Xcode ile ekran ve tema değişimi desteklenir. Codex ile dokunma ve kaydırma için ayrıca Facebook idb ve çalışan idb_companion gerekir. idb komutu PATH üzerinde olmalıdır. iOS koordinatları point cinsindendir.
 - Codex’in deneysel dinamik araç desteği kullanılır. Eski CLI sürümlerini güncelleyin. Bu izin yalnızca GpCode cihaz aracını sınırlar. Kullanıcı terminali ve Codex’in kabuk araçları kendi işletim sistemi izinleriyle çalışır.
+
+## GpCode 0.5 · GPT çalışma araçları
+
+### Hesap seçimi ve sohbet aktarımı
+
+**Codex aç → Hesaplar ve kotalar** ile profil ve model listesini görebilirsiniz. Model seçildiğinde, o modeli sunan ve meşgul olmayan profillerin bildirilmiş kota pencereleri karşılaştırılır. Her hesabın en düşük kalan yüzdesi puan olarak kullanılır. Altı dakikadan eski, süre aşımına uğramış, sıfır veya eksik kota öneriye girmez. Hesap düzeyindeki bu tahmin modele özel kullanım garantisi vermez. Otomatik hesap değişimi yapılmaz.
+
+**Sohbeti kopyala ve geç** onaydan sonra görünen metinleri hedef hesaptaki yeni bir Codex oturumuna aktarır. Kaynak kayıt korunur. Hedef hesabın kendi proje klasörü kullanılır. Görseller, cihaz izinleri, araç çıktıları ve dosya sistemi aktarılmaz. Eski sürümlerde araç kaydı olarak işaretlenmeyen metinler taşınabilir. Gizli bilgileri başka bir hesaba taşımadan önce sohbeti gözden geçirin. ChatGPT web oturumlarının geçmişine erişilmez.
+
+### Görevler
+
+- **Plan** ile Codex’in salt okunur planlama moduna geçin. Sorular sohbet alanında, adımlar Görevler panelinde görünür. Uygulamak için plan modunu kapatın ve gerekirse yazma iznini tekrar açın.
+- **Sıraya al** metin görevlerini sırayla çalıştırır. Boşta ise ilk görev hemen başlar. Hata veya durdurma kalan kuyruğu duraklatır. Görevler panelinde sırayı duraklatabilir, devam ettirebilir ve bekleyenleri çıkarabilirsiniz. Kuyruk ve paralel oturumlar uygulama kapandığında silinir.
+- **Paralel GPT ajanları** bölümüne satır başına bir görev yazın. En fazla dört bağımsız, salt okunur Codex oturumu aynı hesabı, modeli ve proje klasörünü kullanır. Her biri kota tüketebilir. Sonucu ana sohbet taslağına ekleyebilirsiniz.
+- Eşlenen mobil tarayıcı plan ve kuyruk kontrollerine, adımlara ve paralel ajan sonuçlarına erişebilir. Plan soruları Mac üzerinde yanıtlanır.
+
+### Kod ve önizleme
+
+- Dosyalar panelinde bir metin dosyası açın. Ace editörü sözdizimi renklendirme, arama, çoklu imleç ve geri alma sağlar. Değişiklikleri ⌘S ile kaydedin. Kaydedilmemiş editör metinleri yalnızca bellekte kalır. Dosya dışarıdan değiştiğinde kayıt reddedilir.
+- **Satırları incele** ile Git takibindeki normal UTF-8 dosyalarda çalışma kopyasını Git indeksine göre inceleyin. Satır değiştirmek için silinen ve eklenen satırları birlikte seçin. **Seçimi hazırla** yalnızca seçilen değişiklikleri indekse ekler. **Seçimi geri al** onayla seçili değişiklikleri çalışma kopyasından kaldırır. Dosya boyutu sınırı 512 KB. Git paneli son 100 commit ve dal karşılaştırmasını destekler.
+- Terminalde **Böl** ikinci bir kabuk açar. Web panelinde HTTP veya HTTPS adresi açabilir, sayfada arayabilir, DevTools kullanabilir ve önizleme görüntüsünü mesaja ekleyebilirsiniz. Tarayıcı profilleri hesaplar arasında ayrılır.
+- Cihaz panelinde ADB ile yetkilendirilmiş fiziksel Android cihazlar onaydan sonra görüntülenebilir. Yalnızca kendi test cihazlarınızı kullanın. iOS dokunma ve kaydırma için idb ile doğru ekran ölçeği gerekir.
+- **Dikte** macOS sistem diktesini çağırır. Sistem Ayarları → Klavye → Dikte açık olmalıdır. Desteklenmeyen sürümlerde mesaj alanında sistem dikte kısayolunu kullanın. Metin taslağa yazılır. Görünüm menüsünden üç tema ve yazı boyutu seçebilirsiniz.
+
+### Sürüm güncellemeleri
+
+Uygulama açılışta ve altı saatte bir GitHub Releases üzerindeki son kararlı sürümü denetler. Menüden elle denetim de yapılabilir. Otomatik indirme ve yeniden başlatarak kurulum Electron autoUpdater üzerinden imzalı macOS paketleri ve update.electronjs.org ile uyumlu GitHub Releases ZIP dosyaları gerektirir. Bu depoda varsayılan `npm run mac` çıktısı imzasızdır. Kaynaktan çalışan veya imzasız paket kullananlar güncellemeyi elle kurmalıdır.

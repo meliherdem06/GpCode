@@ -29,6 +29,20 @@ function draw(s) {
     : "";
   for (const id of ["threads", "models", "add"])
     $(id).disabled = s.busy || s.locked;
+  $("plan").textContent = s.plan ? "Plan açık" : "Plan";
+  $("plan").disabled = s.locked || s.busy || !!s.queue?.length;
+  $("queue").disabled = s.locked;
+  $("pause").textContent = s.paused ? "Devam" : "Duraklat";
+  $("pause").disabled = s.locked || !s.queue?.length;
+  $("stats").textContent =
+    "Kuyruk " + (s.queue?.length || 0) + " · Ajanlar " + (s.jobs?.length || 0);
+  $("steps").textContent = [
+    ...(s.steps || []).map((x) => x.status + " · " + x.step),
+    ...(s.queue || []).map((x) => x.text),
+    ...(s.jobs || []).map((x) => x.status + " · " + x.prompt + "\n" + x.text),
+  ].join("\n");
+  if (s.needsReply)
+    $("info").textContent = "Mac’te yanıt bekleyen plan sorusu var.";
   $("send").disabled = s.locked;
   $("send").textContent = s.busy ? "Durdur" : "Gönder";
   $("limits").textContent =
@@ -77,10 +91,11 @@ async function sync(op = "state", model) {
         index: state?.index,
         model,
         target: op === "chat" ? model : undefined,
-        text: op === "send" ? text : undefined,
+        text: ["send", "queue"].includes(op) ? text : undefined,
       }),
     );
-    if (op === "send" && text === $("text").value) $("text").value = "";
+    if (["send", "queue"].includes(op) && text === $("text").value)
+      $("text").value = "";
   } catch (e) {
     $("status").textContent = e.message;
     if (op === "state") document.querySelector("main").hidden = true;
@@ -89,6 +104,7 @@ async function sync(op = "state", model) {
     timer = setTimeout(() => sync(), state?.busy ? 850 : 2500);
   }
 }
+for (const op of ["plan", "pause", "queue"]) $(op).onclick = () => sync(op);
 $("add").onclick = () => sync("chat", -1);
 $("threads").onchange = (e) => sync("chat", Number(e.target.value));
 $("models").onchange = (e) => sync("model", e.target.value);

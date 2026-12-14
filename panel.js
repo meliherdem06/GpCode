@@ -1,4 +1,4 @@
-const panels = ["terms", "git", "files", "device"],
+const panels = ["terms", "git", "files", "device", "web", "tasks"],
   terminals = new Map();
 let panel,
   version = 0,
@@ -6,6 +6,12 @@ let panel,
   devices = [],
   tab;
 function resetPanel(next) {
+  if (current?.id !== next.active) {
+    $("#url").value = "http://localhost:3000";
+    $("#find").value = "";
+    if ($("#accounts").open) $("#accounts").close();
+  }
+
   if (
     current?.id !== next.active ||
     !next.mode ||
@@ -27,6 +33,10 @@ function resetPanel(next) {
     hide();
 }
 function hide() {
+  if (panel === "web") browserAction("close");
+  closeEditor();
+  $("#prompts").value = "";
+  splitTab = null;
   version++;
   clearTimeout(timer);
   panel = null;
@@ -56,6 +66,8 @@ function openPanel(b) {
   $("#tabs").hidden = panel !== "terms";
   if (panel === "terms")
     showTab([...terminals].find(([, t]) => t.id === current.id)?.[0]);
+  if (panel === "tasks") showTasks();
+  if (panel === "web") browserAction("open");
   if (panel === "files") files("");
   if (panel === "git") git("status");
   if (panel === "device") device("list");
@@ -72,6 +84,16 @@ function chat(index) {
 }
 $("#newchat").onclick = () => chat(-1);
 $("#chats").onchange = (e) => chat(Number(e.target.value));
+let splitTab;
+$("#split").onclick = () => {
+  if (splitTab) {
+    splitTab = null;
+    showTab(tab);
+  } else {
+    splitTab = tab;
+    showTab();
+  }
+};
 function showTab(key) {
   if (!key) {
     key = crypto.randomUUID();
@@ -115,7 +137,7 @@ function showTab(key) {
   tab = key;
   const list = [];
   for (const [k, t] of terminals) {
-    t.node.hidden = k !== key;
+    t.node.hidden = k !== key && k !== splitTab;
     if (t.id === current.id)
       list.push(new Option("Shell " + (list.length + 1), k, false, k === key));
   }
@@ -128,6 +150,7 @@ gp.terminal((id, key, text) => {
   const t = terminals.get(key);
   if (t?.id !== id) return;
   if (text !== null) return t.term.write(text);
+  if (splitTab === key) splitTab = null;
   t.dispose();
   terminals.delete(key);
   if (tab === key && panel === "terms" && current?.id === id) {
@@ -162,12 +185,15 @@ async function files(file) {
           return b;
         }),
       );
-    else $("#source").scrollIntoView();
+    else editSource(file, r.text);
   } catch (e) {
     if (v === version) error(e);
   }
 }
-$("#root").onclick = () => files("");
+$("#root").onclick = () => {
+  closeEditor();
+  files("");
+};
 async function git(op) {
   const v = ++version;
   $("#problem").textContent = "";
@@ -191,6 +217,7 @@ function preview() {
   clearTimeout(timer);
   const index = selector.selectedIndex,
     d = devices[index];
+  $("[data-device=shutdown]").disabled = !!d?.physical;
   shot.hidden = true;
   $("#android").hidden = !d?.on || d.kind !== "android";
   $("#ios").hidden = !d?.on || d.kind !== "ios";
@@ -250,9 +277,10 @@ shot.onpointerdown = (e) => {
   start = point(e);
 };
 shot.onpointerup = (e) => {
-  if (!start || devices[selector.selectedIndex]?.kind !== "android") return;
+  if (!start || !devices[selector.selectedIndex]?.on) return;
   const end = point(e);
   device("gesture", {
+    scale: $("#scale").value,
     points:
       Math.hypot(end[0] - start[0], end[1] - start[1]) > 12
         ? [...start, ...end]
@@ -296,7 +324,7 @@ function insert(text) {
   $("#prompt").value += "\n" + text + "\n";
   $("#prompt").focus();
 }
-$("#include").onclick = () => insert($("#source").textContent);
+$("#include").onclick = () => insert(editingFile ? editor.getValue() : "");
 $("#quote").onclick = () => insert(terminals.get(tab)?.term.getSelection());
 $("#arm").onclick = () =>
   gp
@@ -304,6 +332,7 @@ $("#arm").onclick = () =>
     .catch(error);
 const pairing = $("#pairing");
 $("#phone").onclick = async () => {
+  if (panel === "web") hide();
   const hosts = await gp.send("networks", { id: current.id });
   $("#hosts").replaceChildren(...hosts.map((h) => new Option(h, h)));
   if (!hosts.length)
@@ -342,4 +371,3 @@ gp.phone((value) => {
       : "Bağlantı kapalı.";
   $("#cert").textContent = "";
 });
-gp.send("ready");

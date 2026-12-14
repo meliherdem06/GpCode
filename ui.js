@@ -65,6 +65,7 @@ gp.listen((s) => {
   state = s;
   current = s.profiles.find((p) => p.id === s.active);
   $("#prompt").value = drafts.get(draftKey()) || "";
+  $("#overview").hidden = !current || !s.mode;
   $("#cx").hidden = !current || !s.mode;
   $("#mode").textContent = s.mode ? "ChatGPT web aç" : "Codex aç";
   $("#reload").hidden = s.mode;
@@ -142,6 +143,8 @@ function display() {
     $("#limits").textContent = s.connected
       ? "Codex kotası alınamadı."
       : "Codex CLI gereklidir. Bu profilin hesabıyla tarayıcıdan giriş yap.";
+  showTasks();
+  overview();
   const log = $("#log");
   log.replaceChildren(
     ...s.messages.map((m) => {
@@ -163,14 +166,17 @@ gp.codex((id, s) => {
     $("#prompt").value = drafts.get(draftKey()) || "";
   }
   if (current?.id === id) display();
-  if (state.mode) draw();
+  if (state.mode) {
+    draw();
+    if (id !== current?.id) overview();
+  }
 });
 async function action(op, data = {}) {
   try {
     await gp.send(op, { id: current.id, ...data });
     return true;
-  } catch {
-    alert("İşlem tamamlanamadı. Codex CLI kurulumunu ve oturumunu kontrol et.");
+  } catch (e) {
+    alert(e.message);
     return false;
   }
 }

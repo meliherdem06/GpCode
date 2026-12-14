@@ -1,3 +1,4 @@
+const tasks = require("./tasks");
 const History = require("./history");
 const agentDevice = require("./agent-device");
 const { spawn } = require("node:child_process");
@@ -33,6 +34,11 @@ class Client {
   thread = null;
   timer = null;
   state = {
+    queue: [],
+    plan: false,
+    paused: false,
+    jobs: [],
+    steps: [],
     models: [],
     limits: [],
     messages: [],
@@ -53,7 +59,7 @@ class Client {
     this.update({ device: device?.label || null });
   }
   switchChat(index) {
-    if (this.state.busy) throw Error("busy");
+    if (this.state.busy || this.state.queue.length) throw Error("busy");
     this.setDevice(null);
     const s = this.state;
     this.chats[s.index] = { thread: this.thread, messages: s.messages };
@@ -62,6 +68,7 @@ class Client {
     const chat = this.chats[index];
     if (!chat) throw Error("chat");
     this.thread = chat.thread;
+    this.state.steps = [];
     this.state.historyError = null;
     this.update({
       index,
@@ -108,6 +115,13 @@ class Client {
       try {
         m = JSON.parse(line);
       } catch {
+        return;
+      }
+      if (
+        m.method === "item/tool/requestUserInput" &&
+        m.params.threadId === this.thread
+      ) {
+        this.update({ question: { id: m.id, questions: m.params.questions } });
         return;
       }
       if (m.method === "item/tool/call" && m.id != null)
@@ -160,7 +174,7 @@ class Client {
   async start() {
     await this.rpc("initialize", {
       capabilities: { experimentalApi: true },
-      clientInfo: { name: "gpcode", title: "GpCode", version: "0.4.0" },
+      clientInfo: { name: "gpcode", title: "GpCode", version: "0.5.0" },
     });
     this.write({ method: "initialized" });
     await this.refresh();
@@ -178,6 +192,13 @@ class Client {
       this.chats = [];
       this.thread = null;
       this.restore.clear();
+      Object.assign(this.state, {
+        jobs: [],
+        queue: [],
+        steps: [],
+        paused: false,
+        plan: false,
+      });
       this.device = null;
       Object.assign(this.state, {
         messages: [],
@@ -248,7 +269,13 @@ class Client {
       clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.quota(), 1000);
     }
+    if (tasks.handleWorker(this, method, p)) return;
     if (!this.thread || p?.threadId !== this.thread) return;
+    if (method === "turn/plan/updated") this.update({ steps: p.plan || [] });
+    if (method === "item/completed" && p.item.type === "plan") {
+      this.state.messages.push({ text: p.item.text });
+      this.notify(this.state);
+    }
     const messages = this.state.messages,
       last = messages.at(-1);
     if (method === "item/agentMessage/delta" && last) {
@@ -269,6 +296,7 @@ class Client {
       ["commandExecution", "fileChange"].includes(p.item.type)
     ) {
       messages.push({
+        activity: true,
         text:
           p.item.command ||
           p.item.changes?.map((x) => x.path).join("\n") ||
@@ -279,13 +307,17 @@ class Client {
     if (method === "turn/completed") {
       this.device = null;
       this.state.device = null;
+      this.state.question = null;
       this.turn = null;
       if (p.turn.status === "failed")
         messages.push({
           text: "İstek başarısız. Modeli ve kotayı kontrol et.",
         });
+      if (p.turn.status !== "completed" && this.state.queue.length)
+        this.state.paused = true;
       this.update({ busy: false });
       this.quota();
+      tasks.drain(this);
     }
   }
   choose(id) {
@@ -303,7 +335,7 @@ class Client {
       throw Error("unavailable");
     const model = this.state.model;
     this.choose(model);
-    this.update({ busy: true });
+    this.update({ busy: true, steps: [] });
     try {
       if (this.restore.has(this.thread)) {
         try {
@@ -330,7 +362,11 @@ class Client {
             model,
             approvalPolicy: "never",
             cwd: this.folder,
-            sandbox: this.state.writable ? "workspace-write" : "read-only",
+            sandbox:
+              !this.state.plan && this.state.writable
+                ? "workspace-write"
+                : "read-only",
+            modelProvider: "openai",
             ephemeral: !this.desktop,
             dynamicTools: this.desktop ? [agentDevice.spec] : undefined,
           })
@@ -349,8 +385,16 @@ class Client {
         ],
         approvalPolicy: "never",
         cwd: this.folder,
+        collaborationMode: {
+          mode: this.state.plan ? "plan" : "default",
+          settings: {
+            model,
+            reasoning_effort: null,
+            developer_instructions: null,
+          },
+        },
         sandboxPolicy:
-          this.folder && this.state.writable
+          this.folder && !this.state.plan && this.state.writable
             ? {
                 type: "workspaceWrite",
                 writableRoots: [this.folder],
