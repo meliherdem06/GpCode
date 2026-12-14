@@ -31,7 +31,7 @@ async function discover(exec = run) {
   try {
     const { devices: groups } = JSON.parse(
       exec === run
-        ? await iosHost.sim(["list", "devices", "available", "-j"])
+        ? await iosHost.list()
         : await exec("xcrun", ["simctl", "list", "devices", "available", "-j"]),
     );
     for (const [runtime, list] of Object.entries(groups))
@@ -52,7 +52,12 @@ async function discover(exec = run) {
     warnings.push(
       e.message.startsWith("Xcode bulunamadı")
         ? e.message
-        : "Xcode Simulator listesi okunamadı. Xcode’u açıp ilk kurulumu tamamla.",
+        : e.killed
+          ? "Simulator cihaz listesi zaman aşımına uğradı. Xcode’u açıp Yenile’ye bas."
+          : "Xcode Simulator listesi okunamadı. " +
+            String(e.stderr || e.message)
+              .trim()
+              .slice(-300),
     );
   }
   const running = new Set();

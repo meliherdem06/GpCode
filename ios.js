@@ -36,6 +36,22 @@ function simulator(
       env: { ...process.env, DEVELOPER_DIR: await dir() },
     });
   }
+  async function list() {
+    // CoreSimulatorService can still be initializing on the first invocation.
+    const args = ["list", "devices", "available", "-j"];
+    try {
+      return await sim(args, { timeout: 30000 });
+    } catch (e) {
+      if (
+        !e.killed &&
+        !/CoreSimulatorService|connection (invalid|interrupted)|timed out/i.test(
+          e.stderr || e.message,
+        )
+      )
+        throw e;
+      return sim(args, { timeout: 60000 });
+    }
+  }
   async function start(d) {
     const root = await dir(),
       id = d.id;
@@ -126,6 +142,7 @@ function simulator(
   }
   return {
     sim,
+    list,
     control,
     refresh() {
       developer = undefined;

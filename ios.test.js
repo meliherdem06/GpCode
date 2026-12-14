@@ -113,3 +113,18 @@ test("failed boot is retryable and never claims readiness", async () => {
   await host.control(d, "boot");
   assert.equal(d.on, true);
 });
+test("a slow CoreSimulator cold start retries once with a longer timeout", async () => {
+  const attempts = [];
+  const host = simulator(
+    async (file, args, options) => {
+      assert.deepEqual(args, ["simctl", "list", "devices", "available", "-j"]);
+      attempts.push(options.timeout);
+      if (attempts.length === 1)
+        throw Object.assign(Error("timeout"), { killed: true });
+      return '{"devices":{}}';
+    },
+    { resolve: async () => root },
+  );
+  assert.equal(await host.list(), '{"devices":{}}');
+  assert.deepEqual(attempts, [30000, 60000]);
+});
