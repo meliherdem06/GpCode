@@ -10,7 +10,7 @@ function adapter(type, key, request = fetch) {
   if (!Object.hasOwn(providers, type)) throw Error("Sağlayıcı geçersiz");
   const { name, url } = providers[type],
     anthropic = type === "claude";
-  async function call(endpoint, body, signal) {
+  async function call(endpoint, body, signal, onText) {
     const headers = anthropic
       ? { "x-api-key": key, "anthropic-version": "2023-06-01" }
       : { "x-goog-api-key": key };
@@ -33,6 +33,12 @@ function adapter(type, key, request = fetch) {
               ? "Kota veya istek sınırına ulaşıldı."
               : "İstek başarısız."),
       );
+    if (
+      onText &&
+      res.body &&
+      res.headers?.get("content-type")?.includes("text/event-stream")
+    )
+      return require("./stream").readReply(res.body, anthropic, onText);
     return res.json();
   }
   return {
@@ -73,7 +79,7 @@ function adapter(type, key, request = fetch) {
       if (!result.length) throw Error(name + " için sohbet modeli bulunamadı.");
       return result;
     },
-    async reply(model, messages, image, signal, effort) {
+    async reply(model, messages, image, signal, effort, onText) {
       const history = context(messages);
       const match = image?.match(
         /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/,
@@ -94,11 +100,14 @@ function adapter(type, key, request = fetch) {
           {
             model,
             max_tokens: 8192,
+            ...(onText ? { stream: true } : {}),
             messages: input,
             ...(effort ? { output_config: { effort } } : {}),
           },
           signal,
+          onText,
         );
+        if (typeof r === "string") return r;
         text = r.content
           ?.filter((x) => x.type === "text")
           .map((x) => x.text)
@@ -113,7 +122,9 @@ function adapter(type, key, request = fetch) {
             .at(-1)
             .parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
         const r = await call(
-          "models/" + encodeURIComponent(model) + ":generateContent",
+          "models/" +
+            encodeURIComponent(model) +
+            (onText ? ":streamGenerateContent?alt=sse" : ":generateContent"),
           {
             contents,
             ...(effort
@@ -125,7 +136,9 @@ function adapter(type, key, request = fetch) {
               : {}),
           },
           signal,
+          onText,
         );
+        if (typeof r === "string") return r;
         text = r.candidates?.[0]?.content?.parts
           ?.filter((x) => !x.thought)
           .map((x) => x.text)
@@ -166,15 +179,28 @@ async function send(c, text, image) {
   c.update({ busy: true, providerError: null });
   c.persist();
   try {
+    let partial;
     const answer = await c.provider.reply(
       model,
       messages,
       image,
       AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]),
       require("./reasoning").current(c.state),
+      (delta) => {
+        if (c.dead || controller.signal.aborted) return;
+        if (!partial) {
+          partial = { text: "", model, provider: c.provider.name };
+          messages.push(partial);
+        }
+        partial.text += delta;
+        c.publishText("Yazılıyor…");
+      },
     );
-    if (!c.dead)
-      messages.push({ text: answer, model, provider: c.provider.name });
+    if (controller.signal.aborted) throw Error("Yanıt durduruldu");
+    if (!c.dead) {
+      if (partial) partial.text = answer;
+      else messages.push({ text: answer, model, provider: c.provider.name });
+    }
   } catch (e) {
     if (!c.dead)
       messages.push({

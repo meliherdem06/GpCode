@@ -260,34 +260,25 @@ function display() {
   log.dataset.empty = current.folder
     ? "Bu projede ne yapmak istiyorsun?"
     : "Bir proje aç veya sohbet başlat";
-  const previous = log.querySelector("details")?.open;
-  const cut = s.messages.findLastIndex((m) => m.summary);
-  const nodes = s.messages.map((m) => {
-    const el = document.createElement("article");
-    el.textContent = m.text;
-    if (m.summary) {
-      el.className = "summary";
-      el.dataset.author = "Sohbet özeti";
-    } else if (m.user) el.className = "mine";
-    else if (m.activity) el.className = "activity";
-    else if (m.error) el.className = "answerError";
-    else el.dataset.author = m.provider || "ChatGPT";
-    return el;
-  });
-  if (cut > 0) {
-    const archive = document.createElement("details"),
-      label = document.createElement("summary");
-    label.textContent = "Önceki mesajları göster (" + cut + ")";
-    archive.open = !!previous;
-    archive.append(label, ...nodes.splice(0, cut));
-    nodes.unshift(archive);
-  }
-  log.replaceChildren(...nodes);
-  log.scrollTop = log.scrollHeight;
+  renderConversation(log, JSON.stringify([current.id, draftKey()]), s);
 }
+let sending;
 gp.codex((id, s) => {
   if (!state) return;
   const before = draftKey();
+  if (
+    current?.id === id &&
+    sending?.id === id &&
+    sending.key === before &&
+    s.busy &&
+    s.messages.length > sending.count &&
+    s.messages[sending.count]?.user &&
+    s.messages[sending.count].text === sending.text
+  ) {
+    if ($("#prompt").value === sending.text) $("#prompt").value = "";
+    if (attachment === sending.image) setImage(null);
+    sending = null;
+  }
   if (current?.id === id) drafts.set(before, $("#prompt").value);
   state.sessions[id] = s;
   if (current?.id === id && before !== draftKey()) {
@@ -332,13 +323,21 @@ $("#send").onclick = async () => {
   const text = $("#prompt").value,
     id = current.id,
     key = draftKey();
-  if (
-    text.trim() &&
-    (await (text.trim() === "/compact"
-      ? compress()
-      : action("cx-send", { text, image: attachment })))
-  ) {
-    if (draftKey() === key) setImage(null);
+  if (!text.trim() || sending) return;
+  const pending = (sending = {
+    id,
+    key,
+    text,
+    image: attachment,
+    count: state.sessions[id].messages.length,
+  });
+  const ok = await (text.trim() === "/compact"
+    ? compress()
+    : action("cx-send", { text, image: pending.image }));
+  if (sending !== pending) return;
+  sending = null;
+  if (ok) {
+    if (draftKey() === key && attachment === pending.image) setImage(null);
     if (draftKey() === key && $("#prompt").value === text)
       $("#prompt").value = "";
     else if (drafts.get(key) === text) drafts.delete(key);

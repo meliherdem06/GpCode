@@ -213,7 +213,25 @@ class Client {
       models: [],
     });
   }
+  // Send the first token immediately, then batch bursts of desktop IPC updates.
+  publishText(progress) {
+    if (!this.desktop || this.state.progress !== progress) {
+      this.update({ progress });
+      return;
+    }
+    if (!this.textTimer)
+      this.textTimer = setTimeout(() => {
+        this.textTimer = null;
+        if (!this.dead && this.state.busy) this.notify(this.state);
+      }, 32);
+  }
   update(next) {
+    if (next.busy === false) {
+      clearTimeout(this.textTimer);
+      this.textTimer = null;
+    }
+    if (next.busy !== undefined)
+      this.state.progress = next.busy ? "Düşünülüyor…" : null;
     Object.assign(this.state, next);
     if (next.index !== undefined || next.busy === false || next.model)
       this.persist();
@@ -378,22 +396,53 @@ class Client {
     if (tasks.handleWorker(this, method, p)) return;
     if (!this.thread || p?.threadId !== this.thread) return;
     if (method === "turn/plan/updated") this.update({ steps: p.plan || [] });
-    if (method === "item/completed" && p.item.type === "plan") {
-      this.state.messages.push({ text: p.item.text });
-      this.notify(this.state);
+    const messages = this.state.messages;
+    if (method === "item/started") {
+      const item = p.item;
+      const labels = {
+        commandExecution: "Komut çalıştırılıyor…",
+        fileChange: "Dosyalar düzenleniyor…",
+        mcpToolCall: "Araç kullanılıyor…",
+        dynamicToolCall: "Araç kullanılıyor…",
+        webSearch: "Web’de aranıyor…",
+        imageView: "Görsel inceleniyor…",
+        plan: "Plan hazırlanıyor…",
+        contextCompaction: "Sohbet sıkıştırılıyor…",
+        reasoning: "Düşünülüyor…",
+        collabAgentToolCall: "Alt görev yürütülüyor…",
+      };
+      const label = labels[item.type];
+      if (label) {
+        const detail = (
+          item.command ||
+          item.changes?.[0]?.path ||
+          item.tool ||
+          ""
+        )
+          .replace(/\s+/g, " ")
+          .slice(0, 100);
+        this.update({ progress: detail ? label + " " + detail : label });
+      }
     }
-    const messages = this.state.messages,
-      last = messages.at(-1);
-    if (method === "item/agentMessage/delta" && last) {
-      if (last.item !== p.itemId)
-        messages.push({ item: p.itemId, text: p.delta });
-      else last.text += p.delta;
-      this.notify(this.state);
+    if (method === "item/agentMessage/delta" || method === "item/plan/delta") {
+      let msg = messages.findLast((m) => m.item === p.itemId);
+      if (!msg) {
+        msg = { item: p.itemId, text: "" };
+        messages.push(msg);
+      }
+      msg.text += p.delta;
+      this.publishText(
+        method === "item/plan/delta" ? "Plan hazırlanıyor…" : "Yazılıyor…",
+      );
     }
-    if (method === "item/completed" && p.item.type === "agentMessage") {
-      const old = messages.find((m) => m.item === p.item.id);
-      if (old) old.text = p.item.text;
-      else messages.push({ item: p.item.id, text: p.item.text });
+    if (method === "item/completed") {
+      this.state.progress = this.state.busy ? "Düşünülüyor…" : null;
+      if (["plan", "agentMessage"].includes(p.item.type)) {
+        const old = messages.findLast((m) => m.item === p.item.id);
+        if (old) old.text = p.item.text ?? old.text;
+        else if (p.item.text)
+          messages.push({ item: p.item.id, text: p.item.text });
+      }
       this.notify(this.state);
     }
     if (method === "turn/started") this.turn = p.turn.id;
@@ -417,6 +466,7 @@ class Client {
       this.turn = null;
       if (p.turn.status === "failed")
         messages.push({
+          error: true,
           text: "İstek başarısız. Modeli ve kotayı kontrol et.",
         });
       if (p.turn.status !== "completed" && this.state.queue.length)

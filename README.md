@@ -6,7 +6,9 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 [Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
 
-## Atölye · 0.8.0 kaynak sürümü
+## Atölye · 0.8.1 kaynak sürümü
+
+Yanıtlar ChatGPT, Claude ve Gemini’de geldikçe görünür. Beklerken **Düşünülüyor…** yazar. Codex işlem bilgisi gönderdiğinde komut, dosya veya araç durumu gösterilir. Geçmişi okumak için yukarı kaydırınca sohbet yerinde kalır.
 
 Sol sütunda dosyalar ve sohbetler, ortada sekmeli editör ve terminal, sağda sohbet bulunur. Mesajın altındaki hesap ve model menülerinden geçiş yapabilirsiniz. Farklı hesaba geçildiğinde önceki mesaj metinlerini göndermek için ilk istekte onay sorulur. Yeni sohbet boş başlar. Araç çıktıları ve eski görseller aktarılmaz. Yeni sağlayıcının bağlam sınırları geçerlidir.
 

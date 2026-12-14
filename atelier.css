@@ -681,3 +681,43 @@ SOFTWARE.
   border: 1px solid var(--border);
   margin: 12px 0;
 }
+#log .liveStatus {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 5px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#log .liveStatus::before,
+#log article.typing::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  background: var(--accent);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  animation: gpPulse 1.15s ease-in-out infinite alternate;
+}
+#log article.typing::after {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+@keyframes gpPulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #log .liveStatus::before,
+  #log article.typing::after {
+    animation: none;
+  }
+}
