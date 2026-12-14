@@ -1,0 +1,32 @@
+name: macOS build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run mac
+      - name: Verify both dictation helpers and privacy keys
+        run: |
+          for arch in arm64 x64; do
+            contents="dist/GpCode-darwin-$arch/GpCode.app/Contents"
+            test -x "$contents/Helpers/GpDictate"
+            cpu="$arch"
+            if [ "$cpu" = "x64" ]; then cpu=x86_64; fi
+            lipo "$contents/Helpers/GpDictate" -verify_arch "$cpu"
+            plutil -extract NSMicrophoneUsageDescription raw "$contents/Info.plist"
+            plutil -extract NSSpeechRecognitionUsageDescription raw "$contents/Info.plist"
+          done
