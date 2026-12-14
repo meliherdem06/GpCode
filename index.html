@@ -260,13 +260,39 @@
       display: none;
     }</style
   ><link rel="stylesheet" href="studio.css" />
+  <link rel="stylesheet" href="atelier.css" />
+  <!-- Atölye -->
   <aside>
-    <h2><b>⌘</b> GpCode</h2>
-    <button id="add" class="primary">＋ Hesap ekle</button>
-    <nav></nav>
+    <h2 id="sideBrand"><b>⌘</b> GpCode</h2>
+    <div id="explorer" hidden>
+      <div class="eyebrow">
+        Dosyalar
+        <button
+          id="root"
+          title="Dosyaları yenile"
+          aria-label="Yenile"
+          data-icon="refresh-cw"
+        ></button>
+      </div>
+      <div id="tree"></div>
+    </div>
     <div id="threads" hidden>
-      <button id="newchat">＋ Yeni sohbet</button>
+      <div class="eyebrow">
+        Sohbetler<button
+          id="newchat"
+          title="Yeni sohbet"
+          aria-label="Yeni sohbet"
+        >
+          ＋
+        </button>
+      </div>
       <div id="chats" role="group" aria-label="Sohbetler"></div>
+    </div>
+    <div id="profileBox">
+      <div class="eyebrow">Hesaplar</div>
+      <button id="add" class="primary">＋ ChatGPT hesabı</button>
+      <nav></nav>
+      <button id="apiAdd">＋ Claude / Gemini</button>
     </div>
     <section hidden>
       <button id="overview" hidden>Hesaplar ve kotalar</button
@@ -323,14 +349,15 @@
       <label
         >Metin boyutu<input id="size" type="range" min="12" max="20" value="14"
       /></label>
-      <small id="release">GpCode 0.6.0</small
+      <small id="release">GpCode 0.7.0</small
       ><button id="check">Güncelleme denetle</button
       ><button id="install" class="primary" hidden>
         Yeniden başlat ve güncelle</button
       ><button id="releases">GitHub sürümleri ↗</button>
     </details>
   </aside>
-  <div id="cx" hidden>
+  <div id="topbar" hidden>
+    <div class="brand"><span data-icon="square-terminal"></span>GpCode</div>
     <div id="projectBar">
       <button id="project">Proje aç</button>
       <button id="write">Salt okunur</button>
@@ -344,8 +371,63 @@
       ><button data-open="web">Web</button
       ><button data-open="tasks" id="taskLabel">Görevler</button>
     </div>
+  </div>
+  <div id="desk" hidden>
+    <div id="files">
+      <div id="fileTabs"></div>
+      <div id="emptyEditor">
+        <div>
+          <span data-icon="panels-top-left"></span>
+          <h2 id="emptyTitle">Bir proje aç</h2>
+          <p id="emptyText">
+            Dosyaların ve sohbetlerin hesap değiştirirken açık kalır.
+          </p>
+          <button class="primary" id="pickProject">Klasör seç</button>
+        </div>
+      </div>
+      <div id="editbox" hidden>
+        <small id="filename"></small>
+        <div class="row">
+          <button id="include">Mesaja ekle</button
+          ><button id="savefile">Kaydet ⌘S</button
+          ><button id="undoedit">Geri al</button
+          ><button id="lines">Satırları incele</button>
+        </div>
+        <div id="code"></div>
+        <div id="changes" hidden>
+          <div class="row">
+            <button id="stageLines">Seçimi hazırla</button
+            ><button id="undoLines">Seçimi geri al</button>
+          </div>
+          <div id="lineList"></div>
+        </div>
+      </div>
+      <pre id="source" hidden></pre>
+    </div>
+    <div id="terminalDock" hidden>
+      <div id="tabs" class="row" hidden>
+        <button id="quote">Seçimi ekle</button
+        ><select id="tabsList"></select
+        ><button id="split">Böl</button><button id="plus">＋ Terminal</button
+        ><button id="kill">Kapat</button>
+      </div>
+      <div id="terms"></div>
+    </div>
+    <div id="panelMessage" role="status"></div>
+  </div>
+  <div id="cx" hidden>
+    <div id="threadHeading">
+      <span data-icon="messages-square"></span><strong id="threadName"></strong
+      ><button
+        id="newThread"
+        aria-label="Yeni sohbet"
+        title="Yeni sohbet"
+        data-icon="square-pen"
+      ></button>
+    </div>
     <header>
-      <b>Codex</b><span id="account"></span><button id="refresh">Yenile</button>
+      <b id="providerName">ChatGPT</b><span id="account"></span
+      ><button id="refresh">Yenile</button>
     </header>
     <div id="limits"></div>
     <small id="notice"></small>
@@ -373,10 +455,16 @@
       </div>
 
       <div id="composerBar">
-        <label for="models">Model</label>
+        <select id="accountPick" aria-label="Hesap ve sağlayıcı"></select>
         <select id="models" aria-label="Model seç"></select>
         <button id="stop" hidden>Durdur</button>
-        <button id="send" class="primary">Gönder</button>
+        <button
+          id="send"
+          title="Gönder · ⌘ Enter"
+          aria-label="Gönder"
+          data-icon="arrow-up"
+          class="primary"
+        ></button>
       </div>
     </div>
   </div>
@@ -385,12 +473,6 @@
       <b id="caption"></b><button id="hide">Gizle ×</button>
     </div>
     <small id="problem"></small>
-    <div id="tabs" class="row" hidden>
-      <button id="quote">Seçimi ekle</button
-      ><select id="tabsList"></select
-      ><button id="split">Böl</button><button id="plus">＋ Terminal</button
-      ><button id="kill">Kapat</button>
-    </div>
     <div id="web" hidden>
       <div class="row">
         <input id="url" value="http://localhost:3000" /><button id="visit">
@@ -432,7 +514,7 @@
       ><button class="primary" id="parallel">Paralel başlat</button>
       <div id="jobs"></div>
     </div>
-    <div id="terms" hidden></div>
+
     <div id="git" hidden>
       <div class="row">
         <button data-git="log">Son 100 commit</button
@@ -459,28 +541,6 @@
         </button>
       </div>
       <pre id="diff"></pre>
-    </div>
-    <div id="files" hidden>
-      <button id="root">Proje kökü</button>
-      <div id="tree"></div>
-      <button id="include">Dosyayı mesaja ekle</button>
-      <div id="editbox" hidden>
-        <small id="filename"></small>
-        <div class="row">
-          <button id="savefile">Kaydet ⌘S</button
-          ><button id="undoedit">Geri al</button
-          ><button id="lines">Satırları incele</button>
-        </div>
-        <div id="code"></div>
-        <div id="changes" hidden>
-          <div class="row">
-            <button id="stageLines">Seçimi hazırla</button
-            ><button id="undoLines">Seçimi geri al</button>
-          </div>
-          <div id="lineList"></div>
-        </div>
-      </div>
-      <pre id="source" hidden></pre>
     </div>
     <div id="device" hidden>
       <select id="devices"></select>
@@ -533,6 +593,35 @@
     <p id="pairStatus"></p>
     <small id="cert"></small><button id="unlink">Bağlantıyı kes</button>
   </dialog>
+  <dialog id="apiDialog">
+    <h2>Sağlayıcı ekle</h2>
+    <label
+      >Sağlayıcı<select id="apiProvider">
+        <option value="claude">Claude · Anthropic</option>
+        <option value="gemini">Gemini · Google</option>
+      </select></label
+    >
+    <label
+      >Hesap adı<input id="apiLabel" maxlength="80" placeholder="İş hesabım"
+    /></label>
+    <label
+      >API anahtarı<input
+        type="password"
+        id="apiKey"
+        autocomplete="off"
+        spellcheck="false"
+    /></label>
+    <p>
+      Anahtar Mac’inde şifreli saklanır. API kullanımı ayrıca
+      ücretlendirilebilir. Bu bağlantılar sohbet, görsel ve mesaja eklediğin
+      dosya metinlerini destekler.
+    </p>
+    <p id="apiError" role="alert"></p>
+    <div class="row">
+      <button id="apiCancel">Vazgeç</button
+      ><button class="primary" id="apiSave">Bağlan</button>
+    </div>
+  </dialog>
   <main>
     <div id="welcome">
       <div class="brandMark">⌘</div>
@@ -553,5 +642,6 @@
   <script src="routing.js"></script>
   <script src="ui.js"></script>
   <script src="panel.js"></script>
+  <script src="atelier.js"></script>
   <script src="studio.js"></script>
 </html>

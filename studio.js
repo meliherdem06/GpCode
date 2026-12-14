@@ -11,8 +11,9 @@ function button(label, fn) {
 }
 function applyTheme() {
   document.body.className = $("#theme").value;
+  for (const t of terminals.values()) t.term.options.theme = shellTheme();
   document.body.style.setProperty("--size", $("#size").value + "px");
-  localStorage.setItem("theme", $("#theme").value);
+  localStorage.setItem("atelier-theme", $("#theme").value);
   localStorage.setItem("size", $("#size").value);
   if (editor)
     editor.setTheme(
@@ -21,7 +22,7 @@ function applyTheme() {
     );
 }
 let editor, editingFile, baseText, changeSet, questionKey;
-$("#theme").value = localStorage.getItem("theme") || "night";
+$("#theme").value = localStorage.getItem("atelier-theme") || "day";
 $("#size").value = localStorage.getItem("size") || 14;
 $("#theme").onchange = $("#size").oninput = applyTheme;
 applyTheme();
@@ -116,6 +117,8 @@ function overview() {
           ),
         );
         if (
+          !current.folder &&
+          !p.provider &&
           p.id !== current.id &&
           !sessionState().busy &&
           sessionState().messages.length
@@ -313,7 +316,8 @@ new ResizeObserver(() => {
   if (panel === "web") browserAction("resize");
 }).observe($("#viewport"));
 const buffers = new Map();
-const bufferKey = (file) => JSON.stringify([current.id, current.folder, file]);
+const bufferKey = (file) =>
+  JSON.stringify([current.folder || current.id, file]);
 function remember() {
   if (editingFile && editor) {
     if (editor.getValue() !== baseText)
@@ -340,13 +344,18 @@ function editSource(file, text) {
       useWorker: false,
       showPrintMargin: false,
       wrap: true,
+      scrollPastEnd: 0.25,
+      fontSize: 13,
     });
+    editor.renderer.setPadding(14);
+    editor.renderer.setScrollMargin(14, 14);
     editor.commands.addCommand({
       name: "save",
       bindKey: { mac: "Command-S", win: "Ctrl-S" },
       exec: () => $("#savefile").click(),
     });
     editor.on("change", () => {
+      if (editingFile) drawTabs();
       $("#filename").textContent =
         editingFile + (editor.getValue() !== baseText ? " • Kaydedilmedi" : "");
     });
@@ -360,7 +369,7 @@ function editSource(file, text) {
   editor.session.setMode(mode);
   editor.resize();
   editor.focus();
-  $("#tree").style.maxHeight = "12vh";
+  drawTabs();
 }
 async function fileAction(op) {
   const file = editingFile,
@@ -383,10 +392,12 @@ async function fileAction(op) {
     });
     if (current?.id !== id || file !== editingFile) return;
     $("#problem").textContent = "";
+    $("#panelMessage").textContent = "";
     if (op === "save") {
       baseText = text;
       remember();
       $("#filename").textContent = file;
+      drawTabs();
       $("#changes").hidden = true;
       return;
     }

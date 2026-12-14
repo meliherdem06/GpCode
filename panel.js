@@ -1,4 +1,4 @@
-const panels = ["terms", "git", "files", "device", "web", "tasks"],
+const panels = ["git", "device", "web", "tasks"],
   terminals = new Map();
 let panel,
   version = 0,
@@ -6,6 +6,12 @@ let panel,
   devices = [],
   tab;
 function resetPanel(next) {
+  if (
+    current?.folder !==
+      next.profiles.find((p) => p.id === next.active)?.folder ||
+    !next.active
+  )
+    closeEditor();
   if (current?.id !== next.active) {
     $("#url").value = "http://localhost:3000";
     $("#find").value = "";
@@ -19,7 +25,7 @@ function resetPanel(next) {
   )
     setImage(null);
   for (const [key, t] of terminals) {
-    if (!next.profiles.some((p) => p.id === t.id && p.folder === t.folder)) {
+    if (!next.profiles.some((p) => (p.folder || p.id) === t.id)) {
       t.dispose();
       terminals.delete(key);
     }
@@ -34,9 +40,9 @@ function resetPanel(next) {
 }
 function hide() {
   if (panel === "web") browserAction("close");
-  closeEditor();
+
   $("#prompts").value = "";
-  splitTab = null;
+
   version++;
   clearTimeout(timer);
   panel = null;
@@ -44,31 +50,32 @@ function hide() {
   $("#panel").hidden = true;
   $("#message").value = "";
   $("#diff").textContent = "";
-  $("#source").textContent = "";
-  $("#tree").replaceChildren();
+
   $("#shot").hidden = true;
   $("#shot").removeAttribute("src");
 }
 function error(e) {
-  $("#problem").textContent = e.message || String(e);
+  (panel ? $("#problem") : $("#panelMessage")).textContent =
+    e.message || String(e);
 }
 function work(kind, op, data = {}) {
   return gp.send("work", { id: current.id, kind, op, ...data });
 }
 function openPanel(b) {
+  const previous = panel;
   hide();
+  if (b.dataset.open === "terms") return toggleShell();
+  if (b.dataset.open === "files") return files("");
+  if (previous === b.dataset.open) return;
   panel = b.dataset.open;
   $("#problem").textContent = "";
   $("#caption").textContent = b.textContent;
   $("#panel").hidden = false;
   $("#cx").classList.add("docked");
   for (const k of panels) $("#" + k).hidden = panel !== k;
-  $("#tabs").hidden = panel !== "terms";
-  if (panel === "terms")
-    showTab([...terminals].find(([, t]) => t.id === current.id)?.[0]);
   if (panel === "tasks") showTasks();
   if (panel === "web") browserAction("open");
-  if (panel === "files") files("");
+
   if (panel === "git") git("status");
   if (panel === "device") device("list");
 }
@@ -97,7 +104,7 @@ $("#split").onclick = () => {
 function showTab(key) {
   if (!key) {
     key = crypto.randomUUID();
-    const id = current.id,
+    const id = current.folder || current.id,
       folder = current.folder;
     const node = document.createElement("div");
     node.className = "screen";
@@ -107,13 +114,16 @@ function showTab(key) {
       fontSize: 13,
       fontFamily: "Menlo, monospace",
       cursorBlink: true,
-      theme: { background: "#101418", foreground: "#e6eff2" },
+      theme: shellTheme(),
     });
     const fit = new FitAddon.FitAddon();
     term.loadAddon(fit);
     term.open(node);
     const send = (op, data = {}) =>
-      gp.send("work", { id, kind: "term", op, tab: key, ...data }).catch(error);
+      id === (current?.folder || current?.id) &&
+      gp
+        .send("work", { id: current.id, kind: "term", op, tab: key, ...data })
+        .catch(error);
     term.onData((text) => send("input", { text }));
     term.onResize((size) => send("resize", size));
     const observer = new ResizeObserver(() => {
@@ -138,7 +148,7 @@ function showTab(key) {
   const list = [];
   for (const [k, t] of terminals) {
     t.node.hidden = k !== key && k !== splitTab;
-    if (t.id === current.id)
+    if (t.id === (current.folder || current.id))
       list.push(new Option("Shell " + (list.length + 1), k, false, k === key));
   }
   $("#tabsList").replaceChildren(...list);
@@ -153,10 +163,10 @@ gp.terminal((id, key, text) => {
   if (splitTab === key) splitTab = null;
   t.dispose();
   terminals.delete(key);
-  if (tab === key && panel === "terms" && current?.id === id) {
+  if (tab === key && (current?.folder || current?.id) === id) {
     const next = [...terminals].find(([, t]) => t.id === id);
     if (next) showTab(next[0]);
-    else hide();
+    else $("#terminalDock").hidden = true;
   }
 });
 $("#plus").onclick = () => showTab();
@@ -165,35 +175,10 @@ $("#tabsList").onchange = (e) => showTab(e.target.value);
 document.addEventListener("keydown", (e) => {
   if (state?.mode && current && e.ctrlKey && e.code === "Backquote") {
     e.preventDefault();
-    if (panel === "terms") hide();
+    if (!$("#terminalDock").hidden) toggleShell();
     else $('[data-open="terms"]').click();
   }
 });
-async function files(file) {
-  const v = ++version;
-  try {
-    const r = await work("file", "read", { file });
-    if (v !== version) return;
-    $("#problem").textContent = "";
-    $("#source").textContent = r.text || "";
-    if (r.entries)
-      $("#tree").replaceChildren(
-        ...r.entries.map((entry) => {
-          const b = document.createElement("button");
-          b.textContent = (entry.dir ? "▸ " : "") + entry.name;
-          b.onclick = () => files(entry.file);
-          return b;
-        }),
-      );
-    else editSource(file, r.text);
-  } catch (e) {
-    if (v === version) error(e);
-  }
-}
-$("#root").onclick = () => {
-  closeEditor();
-  files("");
-};
 async function git(op) {
   const v = ++version;
   $("#problem").textContent = "";

@@ -62,7 +62,11 @@ class Client {
     if (this.state.busy || this.state.queue.length) throw Error("busy");
     this.setDevice(null);
     const s = this.state;
-    this.chats[s.index] = { thread: this.thread, messages: s.messages };
+    this.chats[s.index] = {
+      ...this.chats[s.index],
+      thread: this.thread,
+      messages: s.messages,
+    };
     if (index === -1)
       index = this.chats.push({ thread: null, messages: [] }) - 1;
     const chat = this.chats[index];
@@ -78,7 +82,14 @@ class Client {
       ),
     });
   }
-  constructor(home, notify, launch = spawn, folder, desktop = false) {
+  constructor(
+    home,
+    notify,
+    launch = spawn,
+    folder,
+    desktop = false,
+    provider = null,
+  ) {
     this.home = home;
     this.desktop = desktop;
     this.folder = folder;
@@ -87,6 +98,19 @@ class Client {
     this.notify = notify;
     const cwd = path.join(home, "empty");
     fs.mkdirSync(cwd, { recursive: true, mode: 0o700 });
+    if (provider) {
+      this.provider = provider;
+      this.identity = provider.name;
+      this.history = new History(home, folder, this.identity);
+      try {
+        this.history.load(this);
+      } catch {
+        this.history = null;
+        this.state.historyError = "Sohbet arşivi okunamadı";
+      }
+      this.ready = Promise.resolve().then(() => this.refresh());
+      return;
+    }
     const env = {
       ...process.env,
       CODEX_HOME: home,
@@ -178,7 +202,8 @@ class Client {
     clearTimeout(this.debounce);
     clearInterval(this.timer);
     for (const finish of this.pending.values()) finish({ error: true });
-    this.child.kill();
+    this.child?.kill();
+    this.controller?.abort();
     this.update({
       status,
       busy: false,
@@ -241,6 +266,7 @@ class Client {
       await this.rpc("account/login/cancel", { loginId }).catch(() => {});
   }
   async refresh() {
+    if (this.provider) return require("./providers").refresh(this);
     const { account } = await this.rpc("account/read", { refreshToken: false });
     const identity = account?.email || account?.type;
     if (this.desktop && identity !== this.identity) {
@@ -410,6 +436,8 @@ class Client {
       throw Error("unavailable");
     const model = this.state.model;
     this.choose(model);
+    this.history?.authorize?.(this);
+    if (this.provider) return require("./providers").send(this, text, image);
     this.update({ busy: true, steps: [] });
     try {
       if (this.restore.has(this.thread)) {
@@ -431,8 +459,8 @@ class Client {
         this.state.historyError = null;
         this.restore.delete(this.thread);
       }
-      if (!this.thread)
-        this.thread = (
+      if (!this.thread) {
+        const thread = (
           await this.rpc("thread/start", {
             model,
             approvalPolicy: "never",
@@ -446,6 +474,20 @@ class Client {
             dynamicTools: this.desktop ? [agentDevice.spec] : undefined,
           })
         ).thread.id;
+        const items = require("./project")
+          .context(this.state.messages)
+          .map(({ role, text }) => ({
+            type: "message",
+            role,
+            content: [
+              { type: role === "user" ? "input_text" : "output_text", text },
+            ],
+          }));
+        if (items.length)
+          await this.rpc("thread/inject_items", { threadId: thread, items });
+        this.thread = thread;
+      }
+      this.history?.claim?.(this);
       if (!this.state.messages.length)
         this.state.titles[this.state.index] = text.slice(0, 35);
       this.state.messages.push({ user: true, text, model });

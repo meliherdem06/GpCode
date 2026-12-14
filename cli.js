@@ -32,6 +32,10 @@ async function main() {
     fs.writeFileSync(selection, account.id, { mode: 0o600 });
     return console.log(account.label);
   }
+  if (selected.provider && op !== "limits")
+    throw Error(
+      "Claude ve Gemini oturumları için masaüstü uygulamasını kullan.",
+    );
   function home(p) {
     if (!/^[0-9a-f-]{36}$/.test(p.id)) throw Error("Profil kimliği geçersiz");
     const dir = path.join(root, "codex", p.id);
@@ -40,6 +44,7 @@ async function main() {
   }
   if (op === "models" || op === "limits") {
     for (const p of op === "models" ? [selected] : accounts) {
+      if (p.provider) continue;
       const c = new Client(home(p), () => {});
       try {
         await c.ready;

@@ -34,9 +34,7 @@ $("#add").onclick = () => startLogin(true);
 $("#edit").onclick = () => openForm(current);
 $("#cancel").onclick = () => (form.hidden = true);
 $("#remove").onclick = () =>
-  gp
-    .send("remove", { id: editing })
-    .catch(() => alert("Oturum verileri tamamen silinemedi."));
+  gp.send("remove", { id: editing }).catch((e) => alert(e.message));
 $("#reload").onclick = () => gp.send("reload", current);
 form.onsubmit = async (e) => {
   e.preventDefault();
@@ -89,7 +87,7 @@ gp.listen((s) => {
   $("#prompt").value = drafts.get(draftKey()) || "";
   $("#overview").hidden = !current || !s.mode;
   $("#switchTip").hidden = !current;
-  $("#mode").textContent = s.mode ? "ChatGPT Web" : "Çalışma alanına dön";
+  $("#mode").textContent = s.mode ? "ChatGPT Web" : "Atölyeye dön";
   $("#reload").hidden = s.mode;
   display();
   form.hidden = true;
@@ -101,9 +99,12 @@ setInterval(() => state && draw(), 30000);
 const drafts = new Map();
 function draftKey() {
   const s = state?.sessions[current?.id];
-  return JSON.stringify([current?.id, current?.folder, s?.status, s?.index]);
+  return current?.folder
+    ? JSON.stringify([current.folder, s?.index])
+    : JSON.stringify([current?.id, s?.status, s?.index]);
 }
 function summary(s) {
+  if (s?.provider) return s.provider + " API";
   if (!s?.connected) return s?.status || "Codex aç";
   return s.limits.length
     ? s.limits
@@ -116,6 +117,7 @@ function display() {
   const s = state.sessions[current?.id];
   const welcome = !current || (state.mode && !s?.connected);
   $("main").hidden = !welcome;
+  workshop(s, !!(state.mode && current && !welcome));
   $("#threads").hidden = !state.mode || welcome;
   $("#cx").hidden = !state.mode || !current || welcome;
   $("#loginStatus").textContent = s?.signingIn
@@ -129,7 +131,11 @@ function display() {
   $("#cancelLogin").hidden = !s?.signingIn;
   if (!current || !state.mode || !s?.connected) return;
   $("#notice").textContent =
+    s.providerError ||
     s.historyError ||
+    (s.handoff
+      ? "Devam edersen önceki sohbet metni için paylaşım onayı istenir."
+      : "") ||
     (s.device ? "Cihaz izni açık · " + s.device + " · tek yanıt" : "");
   $("#arm").textContent = s.device
     ? "Cihaz iznini kaldır"
@@ -202,7 +208,10 @@ function display() {
       return box;
     }),
   );
-  if (!s.limits.length) $("#limits").textContent = "Codex kotası alınamadı.";
+  if (!s.limits.length)
+    $("#limits").textContent = s.provider
+      ? "API · Kota bilgisi sunulmuyor"
+      : "Codex kotası alınamadı.";
   showTasks();
   overview();
   const log = $("#log");
@@ -214,6 +223,9 @@ function display() {
       const el = document.createElement("article");
       el.textContent = m.text;
       if (m.user) el.className = "mine";
+      else if (m.activity) el.className = "activity";
+      else if (m.error) el.className = "answerError";
+      else el.dataset.author = m.provider || "ChatGPT";
       return el;
     }),
   );
@@ -232,6 +244,7 @@ gp.codex((id, s) => {
   if (current?.id === id) display();
   if (state.mode) {
     draw();
+    if (id !== current?.id) accountOptions();
     if (id !== current?.id) overview();
   }
 });

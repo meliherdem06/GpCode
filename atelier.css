@@ -1,0 +1,634 @@
+body {
+  --left: clamp(200px, 16.5vw, 260px);
+  --right: clamp(354px, 35vw, 640px);
+  --top: 55px;
+  --border-soft: 1px solid var(--border);
+  letter-spacing: -0.15px;
+  overflow: hidden;
+}
+body.day {
+  --surface: #f6f7fa;
+  --bg: #fff;
+  --field: white;
+  --fg: #1f2738;
+  --muted: #626f83;
+  --accent: #315cee;
+  --border: #e0e4ec;
+  --mine: #e8efff;
+}
+body.day button.primary {
+  background: #315cee;
+  color: white;
+}
+body.day button.primary:hover {
+  background: #264dd3;
+}
+button,
+select,
+textarea,
+input {
+  color-scheme: dark;
+}
+.day :is(button, select, textarea, input) {
+  color-scheme: light;
+  color: var(--fg);
+}
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+}
+body[data-workshop] aside {
+  position: absolute;
+  top: var(--top);
+  bottom: 0;
+  left: 0;
+  width: var(--left);
+  height: auto;
+  padding: 12px;
+  border-right: var(--border-soft);
+  scrollbar-width: thin;
+}
+body[data-workshop] #sideBrand {
+  display: none;
+}
+aside button,
+aside summary,
+aside select {
+  font-size: 12px;
+}
+aside summary {
+  cursor: pointer;
+  padding: 9px;
+  color: var(--muted);
+}
+aside nav {
+  margin: 4px 0;
+}
+aside nav button {
+  padding: 8px 10px;
+  border: 0;
+  background: transparent;
+}
+aside nav strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 550;
+}
+aside nav button.selected,
+#chats button.selected,
+#tree .selected {
+  color: var(--accent);
+  background: var(--mine);
+}
+aside nav small {
+  display: inline;
+  font-size: 10.5px;
+}
+aside nav small + small:before {
+  content: " · ";
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+.eyebrow button,
+.eyebrow #newchat,
+#newThread {
+  width: 26px;
+  padding: 4px;
+  font-size: 15px;
+  background: none;
+  border: none;
+  margin: 0;
+  text-align: center;
+}
+#tree {
+  max-height: 38vh;
+  min-height: 65px;
+  scrollbar-width: thin;
+  color: var(--muted);
+  font-size: 12px;
+}
+#tree button,
+#chats button,
+aside section button {
+  background: transparent;
+  font-size: 12.5px;
+  margin: 1px 0;
+  padding: 8px;
+  border: none;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  border-radius: 6px;
+}
+#tree button:hover,
+#topbar button:hover,
+#fileTabs button:hover,
+#desk button:hover {
+  background: var(--mine);
+}
+#tree button:before,
+#chats button:before,
+[data-icon]:before,
+#topbar [data-open]:before,
+#project:before {
+  display: inline-block;
+  content: "";
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  background: currentColor;
+  mask: var(--icon) center/contain no-repeat;
+  margin-right: 7px;
+}
+[data-icon]:before {
+  margin: 0;
+}
+#tree button:not([class]):before {
+  display: none;
+}
+#threads {
+  margin: 10px 0;
+  padding: 10px 0;
+}
+#chats {
+  max-height: 22vh;
+}
+#profileBox {
+  margin-bottom: 8px;
+}
+#switchTip {
+  font-size: 11px;
+  padding: 0 8px;
+}
+#topbar,
+#topbar .brand,
+#topbar .row,
+#threadHeading,
+#fileTabs,
+#fileTabs > div,
+#tabs {
+  display: flex;
+  align-items: center;
+}
+#topbar {
+  height: var(--top);
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--surface);
+  border-bottom: var(--border-soft);
+  padding-right: 12px;
+}
+.brand {
+  width: var(--left);
+  padding-left: 21px;
+  color: var(--accent);
+  gap: 9px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  font-size: 17px;
+}
+.brand span:before {
+  width: 21px;
+  height: 21px;
+  vertical-align: -5px;
+}
+#topbar button,
+#desk button,
+#tabsList,
+#panel button {
+  font-size: 12px;
+  width: auto;
+  border-radius: 6px;
+  padding: 7px 8px;
+}
+#topbar .row {
+  margin-left: auto;
+  gap: 1px;
+  flex-wrap: nowrap;
+}
+#topbar .row button {
+  flex: none;
+  background: transparent;
+  border: 0;
+}
+#topbar #project {
+  font-weight: 620;
+  max-width: 16vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#desk,
+#panel {
+  position: absolute;
+  inset: var(--top) var(--right) 0 var(--left);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
+#panel {
+  width: auto;
+  z-index: 3;
+  border: 0;
+  padding: 14px;
+}
+#panel > .row:first-child {
+  justify-content: space-between;
+}
+#panel > .row:first-child > * {
+  flex: none;
+}
+#files,
+#editbox,
+#terminalDock {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#files,
+#editbox {
+  flex: 1;
+}
+#emptyEditor {
+  display: grid;
+  text-align: center;
+  place-items: center;
+  flex: 1;
+  padding: 22px;
+}
+#emptyEditor [data-icon]:before {
+  height: 38px;
+  width: 38px;
+  color: var(--accent);
+}
+#emptyEditor h2 {
+  margin: 14px 0 4px;
+  font-size: 19px;
+}
+#emptyEditor p {
+  max-width: 295px;
+}
+#desk #pickProject {
+  padding: 10px 20px;
+}
+#fileTabs {
+  min-height: 42px;
+  background: var(--surface);
+  border-bottom: var(--border-soft);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#fileTabs > div {
+  height: 100%;
+  border-right: var(--border-soft);
+  flex: none;
+}
+#fileTabs > div.active {
+  box-shadow: inset 0 2px var(--accent);
+  background: var(--bg);
+  color: var(--accent);
+}
+#fileTabs button,
+#tabs button,
+#tabsList,
+#editbox > .row button {
+  border: 0;
+  background: transparent;
+  margin: 0;
+}
+#editbox > .row {
+  padding: 3px 9px;
+  flex-wrap: wrap;
+  border-bottom: var(--border-soft);
+  gap: 2px;
+}
+#editbox > .row button {
+  flex: none;
+  font-size: 11.5px;
+}
+#filename {
+  padding: 6px 14px 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#code {
+  height: auto;
+  flex: 1;
+  min-height: 90px;
+  border: 0;
+}
+#changes {
+  max-height: 38%;
+  overflow: auto;
+}
+#terminalDock {
+  height: 28%;
+  min-height: 142px;
+  border-top: var(--border-soft);
+  background: var(--surface);
+}
+#tabs {
+  flex: none;
+  gap: 0;
+  flex-wrap: nowrap;
+  padding: 3px 6px;
+  border-bottom: var(--border-soft);
+}
+#tabs > * {
+  flex: none;
+}
+#tabs #tabsList {
+  order: -1;
+  color: var(--accent);
+  margin-right: auto;
+  max-width: 104px;
+}
+#tabs button {
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+#terms {
+  background: #101418;
+  display: flex;
+  gap: 6px;
+}
+.day #terms {
+  background: #fafbfc;
+}
+#terms .screen {
+  min-width: 0;
+}
+#terms .xterm-viewport {
+  scrollbar-width: thin;
+}
+#panelMessage:not(:empty),
+#problem,
+#apiError,
+.answerError {
+  color: #d55448;
+  font-size: 12px;
+  padding: 5px;
+}
+#problem:empty {
+  display: none;
+}
+#cx,
+#cx.docked {
+  inset: var(--top) 0 0 auto;
+  width: var(--right);
+  padding: 0 16px 15px;
+  border-left: var(--border-soft);
+  gap: 7px;
+}
+#threadHeading {
+  height: 43px;
+  flex: none;
+  border-bottom: var(--border-soft);
+  margin: 0 -16px;
+  padding: 0 17px;
+  gap: 10px;
+  font-size: 13px;
+}
+#threadName,
+#account {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#cx #newThread {
+  margin-left: auto;
+}
+#cx #refresh {
+  padding: 5px 8px;
+  margin: 0;
+  font-size: 11px;
+}
+#cx #limits {
+  gap: 6px;
+  max-height: 72px;
+  overflow: auto;
+}
+#limits small {
+  flex: 1;
+  min-width: 120px;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+#limits progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+#cx #log {
+  min-height: 112px;
+  padding: 7px 0;
+  scrollbar-width: thin;
+}
+#log article {
+  padding: 10px 4px 16px;
+  line-height: 1.65;
+  font-size: var(--size, 14px);
+}
+#log article.mine {
+  background: var(--mine);
+  width: fit-content;
+  max-width: 92%;
+  padding: 12px 15px;
+  margin: 4px 0 12px auto;
+  border-radius: 16px 16px 4px 16px;
+}
+#log [data-author]:before {
+  content: attr(data-author);
+  display: block;
+  font-weight: 620;
+  font-size: 12px;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+#log article.activity {
+  padding: 5px 9px;
+  font: 12px/1.6 monospace;
+  color: var(--muted);
+  background: var(--surface);
+  border-radius: 6px;
+  margin: 4px 0;
+}
+#cx #log:empty:before {
+  font-size: 15px;
+}
+#composer {
+  padding: 9px 12px;
+  background: var(--bg);
+  box-shadow: 0 3px 12px #17223c09;
+  border: 1px solid var(--border);
+}
+#cx #composer .row button {
+  font-size: 11px;
+  padding: 7px 6px;
+}
+#composerBar {
+  gap: 5px;
+}
+#composerBar select,
+#composerBar #models {
+  font-size: 11.5px;
+  min-width: 0;
+  flex: 1;
+  padding: 6px 1px;
+  border: 0;
+  background: transparent;
+}
+#composerBar #send {
+  padding: 8px 10px;
+  border-radius: 9px;
+}
+#apiDialog {
+  width: 390px;
+  max-width: 95vw;
+}
+#apiDialog h2 {
+  font-size: 18px;
+}
+#apiDialog input {
+  color: var(--fg);
+}
+@media (max-width: 1150px) {
+  #topbar [data-open]:before {
+    display: none;
+  }
+  #tabs button {
+    padding: 7px 4px;
+  }
+  #tabs #tabsList {
+    max-width: 76px;
+  }
+}
+/* ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+---
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+.directory,
+#project {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1mb2xkZXItb3BlbiIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0ibTYgMTQgMS41LTIuOUEyIDIgMCAwIDEgOS4yNCAxMEgyMGEyIDIgMCAwIDEgMS45NCAyLjVsLTEuNTQgNmEyIDIgMCAwIDEtMS45NSAxLjVINGEyIDIgMCAwIDEtMi0yVjVhMiAyIDAgMCAxIDItMmgzLjlhMiAyIDAgMCAxIDEuNjkuOWwuODEgMS4yYTIgMiAwIDAgMCAxLjY3LjlIMThhMiAyIDAgMCAxIDIgMnYyIiAvPgo8L3N2Zz4K);
+}
+.sourceFile {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1maWxlLWNvZGUtMiIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTQgMTIuMTVWNGEyIDIgMCAwIDEgMi0yaDhhMi40IDIuNCAwIDAgMSAxLjcwNi43MDZsMy41ODggMy41ODhBMi40IDIuNCAwIDAgMSAyMCA4djEyYTIgMiAwIDAgMS0yIDJoLTMuMzUiIC8+CiAgPHBhdGggZD0iTTE0IDJ2NWExIDEgMCAwIDAgMSAxaDUiIC8+CiAgPHBhdGggZD0ibTUgMTYtMyAzIDMgMyIgLz4KICA8cGF0aCBkPSJtOSAyMiAzLTMtMy0zIiAvPgo8L3N2Zz4K);
+}
+#chats button {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1tZXNzYWdlLXNxdWFyZSIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTIyIDE3YTIgMiAwIDAgMS0yIDJINi44MjhhMiAyIDAgMCAwLTEuNDE0LjU4NmwtMi4yMDIgMi4yMDJBLjcxLjcxIDAgMCAxIDIgMjEuMjg2VjVhMiAyIDAgMCAxIDItMmgxNmEyIDIgMCAwIDEgMiAyeiIgLz4KPC9zdmc+Cg==);
+}
+[data-open="terms"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS10ZXJtaW5hbCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTEyIDE5aDgiIC8+CiAgPHBhdGggZD0ibTQgMTcgNi02LTYtNiIgLz4KPC9zdmc+Cg==);
+}
+[data-open="git"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1naXQtYnJhbmNoIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTUgNmE5IDkgMCAwIDAtOSA5VjMiIC8+CiAgPGNpcmNsZSBjeD0iMTgiIGN5PSI2IiByPSIzIiAvPgogIDxjaXJjbGUgY3g9IjYiIGN5PSIxOCIgcj0iMyIgLz4KPC9zdmc+Cg==);
+}
+[data-open="device"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zbWFydHBob25lIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cmVjdCB4PSI2IiB5PSIyIiB3aWR0aD0iMTIiIGhlaWdodD0iMjAiIHJ4PSIyIiByeT0iMiIgLz4KICA8cGF0aCBkPSJNMTIgMThoLjAxIiAvPgo8L3N2Zz4K);
+}
+[data-open="files"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1maWxlcyIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTE1IDJoLTRhMiAyIDAgMCAwLTIgMnYxMWEyIDIgMCAwIDAgMiAyaDhhMiAyIDAgMCAwIDItMlY4IiAvPgogIDxwYXRoIGQ9Ik0xNi43MDYgMi43MDZBMi40IDIuNCAwIDAgMCAxNSAydjVhMSAxIDAgMCAwIDEgMWg1YTIuNCAyLjQgMCAwIDAtLjcwNi0xLjcwNnoiIC8+CiAgPHBhdGggZD0iTTUgN2EyIDIgMCAwIDAtMiAydjExYTIgMiAwIDAgMCAyIDJoOGEyIDIgMCAwIDAgMS43MzItMSIgLz4KPC9zdmc+Cg==);
+}
+[data-open="web"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1nbG9iZSIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTAiIC8+CiAgPHBhdGggZD0iTTEyIDJhMTQuNSAxNC41IDAgMCAwIDAgMjAgMTQuNSAxNC41IDAgMCAwIDAtMjAiIC8+CiAgPHBhdGggZD0iTTIgMTJoMjAiIC8+Cjwvc3ZnPgo=);
+}
+[data-open="tasks"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1saXN0LWNoZWNrcyIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0iTTEzIDVoOCIgLz4KICA8cGF0aCBkPSJNMTMgMTJoOCIgLz4KICA8cGF0aCBkPSJNMTMgMTloOCIgLz4KICA8cGF0aCBkPSJtMyAxNyAyIDIgNC00IiAvPgogIDxwYXRoIGQ9Im0zIDcgMiAyIDQtNCIgLz4KPC9zdmc+Cg==);
+}
+[data-icon="square-terminal"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zcXVhcmUtdGVybWluYWwiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iY3VycmVudENvbG9yIgogIHN0cm9rZS13aWR0aD0iMiIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Im03IDExIDItMi0yLTIiIC8+CiAgPHBhdGggZD0iTTExIDEzaDQiIC8+CiAgPHJlY3Qgd2lkdGg9IjE4IiBoZWlnaHQ9IjE4IiB4PSIzIiB5PSIzIiByeD0iMiIgcnk9IjIiIC8+Cjwvc3ZnPgo=);
+}
+[data-icon="messages-square"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1tZXNzYWdlcy1zcXVhcmUiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iY3VycmVudENvbG9yIgogIHN0cm9rZS13aWR0aD0iMiIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxwYXRoIGQ9Ik0xNiAxMGEyIDIgMCAwIDEtMiAySDYuODI4YTIgMiAwIDAgMC0xLjQxNC41ODZsLTIuMjAyIDIuMjAyQS43MS43MSAwIDAgMSAyIDE0LjI4NlY0YTIgMiAwIDAgMSAyLTJoMTBhMiAyIDAgMCAxIDIgMnoiIC8+CiAgPHBhdGggZD0iTTIwIDlhMiAyIDAgMCAxIDIgMnYxMC4yODZhLjcxLjcxIDAgMCAxLTEuMjEyLjUwMmwtMi4yMDItMi4yMDJBMiAyIDAgMCAwIDE3LjE3MiAxOUgxMGEyIDIgMCAwIDEtMi0ydi0xIiAvPgo8L3N2Zz4K);
+}
+[data-icon="refresh-cw"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1yZWZyZXNoLWN3IgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMyAxMmE5IDkgMCAwIDEgOS05IDkuNzUgOS43NSAwIDAgMSA2Ljc0IDIuNzRMMjEgOCIgLz4KICA8cGF0aCBkPSJNMjEgM3Y1aC01IiAvPgogIDxwYXRoIGQ9Ik0yMSAxMmE5IDkgMCAwIDEtOSA5IDkuNzUgOS43NSAwIDAgMS02Ljc0LTIuNzRMMyAxNiIgLz4KICA8cGF0aCBkPSJNOCAxNkgzdjUiIC8+Cjwvc3ZnPgo=);
+}
+[data-icon="square-pen"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1zcXVhcmUtcGVuIgogIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyIKICB3aWR0aD0iMjQiCiAgaGVpZ2h0PSIyNCIKICB2aWV3Qm94PSIwIDAgMjQgMjQiCiAgZmlsbD0ibm9uZSIKICBzdHJva2U9ImN1cnJlbnRDb2xvciIKICBzdHJva2Utd2lkdGg9IjIiCiAgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIgogIHN0cm9rZS1saW5lam9pbj0icm91bmQiCj4KICA8cGF0aCBkPSJNMTIgM0g1YTIgMiAwIDAgMC0yIDJ2MTRhMiAyIDAgMCAwIDIgMmgxNGEyIDIgMCAwIDAgMi0ydi03IiAvPgogIDxwYXRoIGQ9Ik0xOC4zNzUgMi42MjVhMSAxIDAgMCAxIDMgM2wtOS4wMTMgOS4wMTRhMiAyIDAgMCAxLS44NTMuNTA1bC0yLjg3My44NGEuNS41IDAgMCAxLS42Mi0uNjJsLjg0LTIuODczYTIgMiAwIDAgMSAuNTA2LS44NTJ6IiAvPgo8L3N2Zz4K);
+}
+[data-icon="arrow-up"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1hcnJvdy11cCIKICB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciCiAgd2lkdGg9IjI0IgogIGhlaWdodD0iMjQiCiAgdmlld0JveD0iMCAwIDI0IDI0IgogIGZpbGw9Im5vbmUiCiAgc3Ryb2tlPSJjdXJyZW50Q29sb3IiCiAgc3Ryb2tlLXdpZHRoPSIyIgogIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIKICBzdHJva2UtbGluZWpvaW49InJvdW5kIgo+CiAgPHBhdGggZD0ibTUgMTIgNy03IDcgNyIgLz4KICA8cGF0aCBkPSJNMTIgMTlWNSIgLz4KPC9zdmc+Cg==);
+}
+[data-icon="panels-top-left"] {
+  --icon: url(data:image/svg+xml;base64,PCEtLSBAbGljZW5zZSBsdWNpZGUtc3RhdGljIHYxLjkxLjAgLSBJU0MgLS0+CjxzdmcKICBjbGFzcz0ibHVjaWRlIGx1Y2lkZS1wYW5lbHMtdG9wLWxlZnQiCiAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogIHdpZHRoPSIyNCIKICBoZWlnaHQ9IjI0IgogIHZpZXdCb3g9IjAgMCAyNCAyNCIKICBmaWxsPSJub25lIgogIHN0cm9rZT0iY3VycmVudENvbG9yIgogIHN0cm9rZS13aWR0aD0iMiIKICBzdHJva2UtbGluZWNhcD0icm91bmQiCiAgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIKPgogIDxyZWN0IHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgeD0iMyIgeT0iMyIgcng9IjIiIC8+CiAgPHBhdGggZD0iTTMgOWgxOCIgLz4KICA8cGF0aCBkPSJNOSAyMVY5IiAvPgo8L3N2Zz4K);
+}
+#code {
+  line-height: 1.65;
+  letter-spacing: normal;
+}
+.day #code .ace_gutter {
+  background: #f8f9fc;
+  color: #8592a8;
+}
+.day #code .ace_marker-layer .ace_active-line {
+  background: #f3f6ff;
+}
+#code .ace_gutter-cell {
+  padding-right: 10px;
+}
+#desk #panelMessage:not(:empty) {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  max-width: 98%;
+  background: var(--field);
+  z-index: 3;
+  border: var(--border-soft);
+  border-radius: 6px;
+  cursor: pointer;
+}

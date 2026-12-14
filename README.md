@@ -6,9 +6,15 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 [Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
 
+## Atölye · 0.7.0 kaynak sürümü
+
+Sol sütunda dosyalar ve sohbetler, ortada sekmeli editör ve terminal, sağda sohbet bulunur. Bir proje açtıktan sonra mesajın altındaki hesap ve model menülerinden geçiş yapabilirsiniz. Farklı hesaba geçildiğinde önceki mesaj metinlerini göndermek için ilk istekte onay sorulur. Yeni sohbet boş başlar. Araç çıktıları ve eski görseller aktarılmaz. Yeni sağlayıcının bağlam sınırları geçerlidir.
+
+**Claude / Gemini** düğmesiyle kendi Anthropic veya Gemini API anahtarınızı ekleyin. Anahtar Electron safeStorage ile şifrelenir. Desteklenen modeller sağlayıcıdan alınır. API ücreti abonelikten ayrı olabilir. Sohbet, görsel ve **Mesaja ekle** ile açık dosya metni desteklenir. Bu bağlantılarda otomatik dosya düzenleme, komut çalıştırma, ajanlar ve kota yüzdesi sunulmaz. Bunlar için ChatGPT ile Codex kullanın.
+
 ## ChatGPT ile giriş
 
-1. **ChatGPT ile giriş yap** düğmesine bas. Tarayıcıda OpenAI girişini tamamla. İkinci hesap için **Hesap ekle** düğmesine basıp tarayıcıda diğer hesabı seç.
+1. **ChatGPT ile giriş yap** düğmesine bas. Tarayıcıda OpenAI girişini tamamla. İkinci hesap için **＋ ChatGPT hesabı** düğmesine basıp tarayıcıda diğer hesabı seç.
 2. Mesaj kutusunun altındaki **Model** menüsünden hesabının desteklediği modeli seç. Modeller yüklenemezse **Modelleri yeniden yükle** düğmesini kullan. Mesajını ⌘ Enter ile gönder. Sol panelden veya ⌘1–9 ile hesap değiştir. Her profil ayrı bir Codex süreci kullanır.
 3. Kalan yüzdeler ve yenilenme zamanları Codex app-server üzerinden gelir. Uygulama bağlantıda, beş dakikada bir, tur sonunda ve limit bildirimlerinde yeniden sorgular. **Yenile** ile elle de sorgulayabilirsiniz. Sonuçlar hesap planına bağlıdır. Bunlar ChatGPT web mesaj haklarını göstermez.
 
@@ -24,7 +30,7 @@ Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-se
 
 ## Çalışma alanı
 
-**Proje aç** ile güvendiğiniz bir klasör seçin. Klasör seçimi profil başına saklanır. Klasör değiştirmek o profildeki terminalleri kapatır. Projeyi yeniden seçtiğinizde sohbetleri geri gelir. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
+**Proje aç** ile güvendiğiniz bir klasör seçin. Klasör ve terminal oturumları hesaplar arasında ortaktır. Klasör değiştiğinde açık terminaller kapanır. Projeyi yeniden seçtiğinizde sohbetleri geri gelir. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
 
 - **Terminal** panelinde macOS giriş kabuğunuz açılır. Control + ters tırnak ile paneli gizleyip açın. Gizlenen sekmeler çalışmaya devam eder. Son 5000 satır bellekte tutulur. Seçili çıktıyı **Seçimi ekle** ile mesaj taslağına alın. Kullanıcı dosyaları ve kabuk ayarları profiller arasında ortaktır.
 - **Dosyalar** ile klasörleri ve 512 KB altındaki metin dosyalarını görüntüleyin. Bir dosyayı mesaja eklemeden önce içerdiği gizli bilgileri kontrol edin.
@@ -53,9 +59,9 @@ gpcode
 
 ## 0.4 · Kalıcı sohbetler
 
-GpCode masaüstünde Codex sohbetlerini profil, hesap ve proje yoluna göre ayırır. Sohbet menüsü ile önceki mesajları açın. Sonraki mesaj gönderilirken uygulama Codex oturumunu `thread/resume` ile sürdürür. Kayıp bir Codex kaydı yerine sessizce yeni oturum açılmaz. 0.3 sürümünün bellekte kalmış geçici sohbetleri geri alınamaz.
+Bir proje seçildiğinde sohbetler hesaptan bağımsız olarak proje klasörüne göre tutulur. Hesap ve model değiştirirken sohbet, editör, taslak ve terminal aynı kalır. Çalışan yanıtı veya sıradaki görevleri önce tamamlayın. Oturum ve araç izinleri hesaplar arasında taşınmaz.
 
-Mesaj metinleri, başlıklar ve model seçimi profilin CODEX_HOME dizinindeki history-*.json dosyalarında yerel olarak, ek şifreleme olmadan tutulur. Codex kendi oturum kayıtlarını da saklar. Bu kayıtlar hassas proje verisi ve görüntüler içerebilir. Yerel profili silmek GpCode içindeki profil geçmişini de siler.
+Proje sohbetleri uygulama verileri altındaki `projects/project-*/chats.json` dosyalarında düz metin olarak saklanır. Hesap silmek ortak geçmişi silmez. Önceki sürümdeki ilk açık hesabın geçmişi proje ilk kez açıldığında içe alınır. Diğer hesapların önceki arşivleri kendi dizinlerinde kalır. Proje seçilmezse sohbetler hesaba özeldir.
 
 ## Telefon ve uzaktan erişim
 
@@ -81,7 +87,7 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 
 **Hesaplar ve kotalar** ile profil ve model listesini görebilirsiniz. Model seçildiğinde, o modeli sunan ve meşgul olmayan profillerin bildirilmiş kota pencereleri karşılaştırılır. Her hesabın en düşük kalan yüzdesi puan olarak kullanılır. Altı dakikadan eski, süre aşımına uğramış, sıfır veya eksik kota öneriye girmez. Hesap düzeyindeki bu tahmin modele özel kullanım garantisi vermez. Otomatik hesap değişimi yapılmaz.
 
-**Sohbeti kopyala ve geç** onaydan sonra görünen metinleri hedef hesaptaki yeni bir Codex oturumuna aktarır. Kaynak kayıt korunur. Hedef hesabın kendi proje klasörü kullanılır. Görseller, cihaz izinleri, araç çıktıları ve dosya sistemi aktarılmaz. Eski sürümlerde araç kaydı olarak işaretlenmeyen metinler taşınabilir. Gizli bilgileri başka bir hesaba taşımadan önce sohbeti gözden geçirin. ChatGPT web oturumlarının geçmişine erişilmez.
+Proje seçilmeden **Sohbeti kopyala ve geç** onaydan sonra görünen metinleri hedef hesaptaki yeni bir Codex oturumuna aktarır. Kaynak kayıt korunur. Hedef hesabın kendi proje klasörü kullanılır. Görseller, cihaz izinleri, araç çıktıları ve dosya sistemi aktarılmaz. Eski sürümlerde araç kaydı olarak işaretlenmeyen metinler taşınabilir. Gizli bilgileri başka bir hesaba taşımadan önce sohbeti gözden geçirin. ChatGPT web oturumlarının geçmişine erişilmez.
 
 ### Görevler
 

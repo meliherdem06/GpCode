@@ -20,6 +20,44 @@ let browser, upgrade, voice;
 const tasks = require("./tasks"),
   review = require("./review");
 const clients = new Map();
+const { Project } = require("./project");
+const providers = require("./providers");
+let project;
+function blocked() {
+  const s = clients.get(active)?.state;
+  return (
+    s &&
+    (s.busy || s.queue.length || s.jobs.some((j) => j.status === "running"))
+  );
+}
+function attach(id, c) {
+  if (
+    !project ||
+    active !== id ||
+    c.dead ||
+    !c.state.connected ||
+    c.folder !== project.folder
+  )
+    return;
+  try {
+    project.attach(c);
+  } catch {
+    c.state.historyError =
+      "Proje geçmişi açılamadı. Klasörü ve disk erişimini kontrol et.";
+    c.state.connected = false;
+  }
+}
+function keyFile(id) {
+  return home(id) + ".secret";
+}
+function apiClient(p) {
+  if (!p.provider) return null;
+  const { safeStorage } = require("electron");
+  return providers.adapter(
+    p.provider,
+    safeStorage.decryptString(fs.readFileSync(keyFile(p.id))),
+  );
+}
 let mode = true;
 let signingIn;
 async function signIn(id) {
@@ -99,16 +137,44 @@ function home(id) {
 function connect(id) {
   let c = clients.get(id);
   if (!c || c.dead) {
+    const profile = profiles.find((x) => x.id === id);
+    let api;
+    try {
+      api = apiClient(profile);
+    } catch {
+      api = {
+        name: providers.providers[profile.provider].name,
+        async models() {
+          throw Error("Anahtar açılamadı. Hesabı kaldırıp tekrar ekle.");
+        },
+      };
+    }
     c = new Client(
       home(id),
       (state) => {
+        if (clients.get(id) === c) attach(id, c);
         if (clients.get(id) === c && !win.isDestroyed())
           win.webContents.send("codex", id, state);
       },
       undefined,
-      profiles.find((x) => x.id === id)?.folder,
+      profile.folder,
       true,
+      api,
     );
+    c.confirmContext = () =>
+      dialog.showMessageBoxSync(win, {
+        message:
+          "Bu sohbeti " + profile.label + " ile sürdürmek istiyor musun?",
+        detail:
+          "Önceki sohbet metni " +
+          (api?.name || "ChatGPT") +
+          " (" +
+          c.state.status +
+          ") hesabına gönderilecek. Görseller, araç kayıtları ve oturum bilgileri aktarılmaz.",
+        buttons: ["Vazgeç", "Sohbeti sürdür"],
+        cancelId: 0,
+        defaultId: 0,
+      }) === 1;
     clients.set(id, c);
   }
   return c;
@@ -167,18 +233,33 @@ function warm(p) {
 }
 function select(id) {
   if (!views.has(id)) return;
+  if (profiles.find((p) => p.id === id)?.provider) mode = true;
+  if (active !== id && project && blocked()) {
+    dialog.showMessageBoxSync(win, {
+      message: "Hesap değiştirmeden önce çalışan görevi bitir veya durdur.",
+    });
+    return;
+  }
   if (active !== id || !mode) {
     voice?.({ op: "cancel" });
     disconnect();
     clients.get(active)?.setDevice(null);
   }
   if (active !== id || !mode) browser?.("close");
+  if (active !== id) project?.detach();
+  if (active !== id)
+    fs.writeFileSync(
+      path.join(app.getPath("userData"), "selected-profile"),
+      id,
+      { mode: 0o600 },
+    );
   active = id;
   for (const [key, v] of views) v.setVisible(!mode && key === id);
   if (mode) {
     if (!profiles.find((p) => p.id === id).enabled)
       save(profiles.map((x) => (x.id === id ? { ...x, enabled: true } : x)));
-    connect(id);
+    const client = connect(id);
+    attach(id, client);
     win.webContents.focus();
   } else {
     const web = views.get(id).webContents;
@@ -197,7 +278,37 @@ async function command(event, op, data) {
   if (op === "dictate" && data.op === "cancel") return voice(data);
   if (op === "updates") return upgrade(data.op);
   const p = profiles.find((x) => x.id === data?.id);
+  if (op === "add-api") {
+    if (blocked()) throw Error("Önce çalışan yanıtı durdur.");
+    const { safeStorage } = require("electron");
+    if (!safeStorage.isEncryptionAvailable())
+      throw Error("Anahtar zinciri kullanılamıyor.");
+    const key = data.key.trim();
+    if (!key) throw Error("API anahtarı gerekli.");
+    const api = providers.adapter(data.provider, key);
+    await api.models();
+    if (blocked()) throw Error("Önce çalışan yanıtı durdur.");
+    const next = {
+      ...profile({ label: data.label.trim() || api.name, model: "", left: "" }),
+      enabled: true,
+      provider: data.provider,
+      folder: project?.folder,
+    };
+    fs.mkdirSync(path.dirname(keyFile(next.id)), {
+      recursive: true,
+      mode: 0o700,
+    });
+    fs.writeFileSync(keyFile(next.id), safeStorage.encryptString(key), {
+      mode: 0o600,
+    });
+    save([...profiles, next]);
+    warm(next);
+    mode = true;
+    select(next.id);
+    return;
+  }
   if (op === "add-account") {
+    if (project && blocked()) throw Error("Önce çalışan yanıtı durdur.");
     if ((signingIn?.loginId || signingIn?.startingLogin) && !signingIn.dead) {
       mode = true;
       select([...clients].find(([, c]) => c === signingIn)?.[0]);
@@ -211,6 +322,7 @@ async function command(event, op, data) {
       }),
       enabled: true,
       autoLabel: true,
+      folder: project?.folder,
     };
     save([...profiles, next]);
     warm(next);
@@ -218,7 +330,7 @@ async function command(event, op, data) {
     select(next.id);
     return signIn(next.id);
   }
-  if (op === "mode" && p) {
+  if (op === "mode" && p && !p.provider) {
     mode = !mode;
     select(p.id);
   }
@@ -241,7 +353,15 @@ async function command(event, op, data) {
         !c.state.models.some((m) => m.id === data.model)
       )
         throw Error("Hesap veya model kullanılamıyor");
-      if (data.copy) {
+      if (active !== p.id || clients.get(target.id) !== c)
+        throw Error("Hesap değişti.");
+      if (project && blocked()) throw Error("Önce çalışan görevi durdur.");
+      if (project && c.state.connected) {
+        select(target.id);
+        c.choose(data.model);
+        return;
+      }
+      if (data.copy && !project && !target.provider) {
         const from = clients.get(p.id);
         if (!from || from.state.busy || link || starting)
           throw Error("Uzak bağlantıyı kapat ve yanıtı bekle");
@@ -290,9 +410,9 @@ async function command(event, op, data) {
       );
     }
     if (op === "networks") return remote.addresses();
-    if (op === "pair") return pair(p, data.host);
+    if (op === "pair" && !p.provider) return pair(p, data.host);
     if (op === "disconnect") return disconnect();
-    if (op === "arm") {
+    if (op === "arm" && !p.provider) {
       const c = clients.get(p.id);
       if (!c) return;
       if (c.device) {
@@ -315,7 +435,14 @@ async function command(event, op, data) {
         c.setDevice(d);
       return;
     }
-    if (op === "work") return workspace.work(win, p, home(p.id), data);
+    if (op === "work") {
+      if (data.kind === "term" && project) {
+        const dir = path.join(project.dir, "shell");
+        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+        return workspace.work(win, { ...p, id: p.folder }, dir, data);
+      }
+      return workspace.work(win, p, home(p.id), data);
+    }
     if (op === "folder") {
       if (
         clients.get(p.id)?.state.jobs.some((j) => j.status === "running") ||
@@ -325,11 +452,11 @@ async function command(event, op, data) {
         throw Error("Önce yanıtı durdur");
       const result = await dialog.showOpenDialog(win, {
         properties: ["openDirectory"],
-        message:
-          "Güvendiğin projeyi seç. Klasör değişince bu hesabın terminal ve sohbetleri kapanır.",
+        message: "Güvendiğin projeyi seç. Klasör tüm hesaplar için değişir.",
       });
       if (
         result.canceled ||
+        active !== p.id ||
         !profiles.includes(p) ||
         clients.get(p.id)?.state.busy
       )
@@ -341,7 +468,7 @@ async function command(event, op, data) {
           message: "Bu proje için yeni oturum açılsın mı?",
           detail:
             folder +
-            "\nBu profilin açık terminalleri kapanır. Sohbet geçmişi korunur.",
+            "\nAçık terminaller kapanır. Sohbet geçmişi her proje için ayrı saklanır.",
           buttons: ["Vazgeç", "Aç"],
           cancelId: 0,
         }) !== 1
@@ -349,17 +476,44 @@ async function command(event, op, data) {
         return;
       browser("close");
       disconnect();
-      workspace.close(p.id);
-      clients.get(p.id)?.fail("Proje değişti");
-      clients.delete(p.id);
-      save(profiles.map((x) => (x === p ? { ...p, folder } : x)));
-      connect(p.id);
+      if (
+        [...clients.values()].some(
+          (c) =>
+            c.state.busy ||
+            c.state.queue.length ||
+            c.state.jobs.some((j) => j.status === "running"),
+        )
+      )
+        throw Error("Önce çalışan yanıtları durdur.");
+      workspace.close();
+      project?.detach();
+      project = null;
+      for (const c of clients.values()) c.fail("Proje değişti");
+      clients.clear();
+      project = new Project(app.getPath("userData"), folder);
+      save(profiles.map((x) => ({ ...x, folder })));
+      for (const x of profiles) if (x.enabled || x.id === active) connect(x.id);
       render();
     }
   }
   if (op.startsWith("cx-") && p && mode && active === p.id) {
     const c = connect(p.id);
     await c.ready;
+    if (active !== p.id || clients.get(active) !== c)
+      throw Error("Hesap değişti");
+    if (project && c.state.connected && c.history !== project)
+      throw Error("Proje geçmişi hazır değil.");
+    if (
+      c.provider &&
+      !["cx-refresh", "cx-thread", "cx-model", "cx-send", "cx-stop"].includes(
+        op,
+      )
+    )
+      throw Error("Bu işlem Codex gerektiriyor.");
+    if (c.provider && op === "cx-stop") {
+      c.controller?.abort();
+      return;
+    }
     if (op === "cx-plan" && !c.state.busy && !c.state.queue.length) {
       c.setDevice(null);
       c.update({ plan: !c.state.plan, writable: false, steps: [] });
@@ -428,6 +582,7 @@ async function command(event, op, data) {
   if (op === "save") {
     const next = {
       folder: p?.folder,
+      provider: p?.provider,
       ...profile(data, p?.id),
       enabled: p?.enabled || mode,
     };
@@ -436,9 +591,12 @@ async function command(event, op, data) {
     select(next.id);
   }
   if (op === "remove" && p) {
+    if (blocked()) throw Error("Önce görevi durdur.");
     if (
       dialog.showMessageBoxSync(win, {
         message: p.label + " oturumu bu cihazdan silinsin mi?",
+        detail:
+          "Hesap anahtarı ve kişisel oturum silinir. Ortak proje sohbetleri bilgisayarda kalır.",
         buttons: ["Vazgeç", "Sil"],
         cancelId: 0,
       }) !== 1
@@ -447,11 +605,12 @@ async function command(event, op, data) {
     browser("close");
     disconnect();
     workspace.close(p.id);
+    if (active === p.id) project?.detach();
     const client = clients.get(p.id);
     clients.delete(p.id);
     client?.fail("Silindi");
     if (
-      client &&
+      client?.child &&
       !client.child.exitCode &&
       client.child.signalCode === null &&
       client.child.pid
@@ -460,6 +619,7 @@ async function command(event, op, data) {
         require("node:events").once(client.child, "exit"),
         require("node:timers/promises").setTimeout(1500),
       ]);
+    fs.rmSync(keyFile(p.id), { force: true });
     fs.rmSync(home(p.id), { recursive: true, force: true });
     const v = views.get(p.id);
     win.contentView.removeChildView(v);
@@ -467,6 +627,10 @@ async function command(event, op, data) {
     views.delete(p.id);
     save(profiles.filter((x) => x !== p));
     active = profiles[0]?.id;
+    if (!active) {
+      workspace.close();
+      project = null;
+    }
     if (active) select(active);
     else render();
     await session.fromPartition(partition(p)).clearData();
@@ -475,10 +639,19 @@ async function command(event, op, data) {
 app.whenReady().then(() => {
   file = path.join(app.getPath("userData"), "profiles.json");
   if (fs.existsSync(file)) profiles = JSON.parse(fs.readFileSync(file, "utf8"));
+  const selectedFile = path.join(app.getPath("userData"), "selected-profile");
+  const last = fs.existsSync(selectedFile)
+    ? fs.readFileSync(selectedFile, "utf8")
+    : "";
+  const initial = profiles.find((p) => p.id === last) || profiles[0];
+  active = initial?.id;
+  const folder = initial?.folder;
+  if (folder) project = new Project(app.getPath("userData"), folder);
+  profiles = profiles.map((x) => ({ ...x, folder }));
   win = new BrowserWindow({
-    width: 1290,
+    width: 1380,
     height: 850,
-    minWidth: 900,
+    minWidth: 1000,
     minHeight: 640,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -510,9 +683,7 @@ app.whenReady().then(() => {
   );
   for (const p of profiles) {
     warm(p);
-    if (p.enabled || p === profiles[0]) connect(p.id);
+    if (p.enabled || p.id === active) connect(p.id);
   }
-  active = profiles[0]?.id;
-
   win.loadFile("index.html");
 });
