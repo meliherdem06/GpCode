@@ -46,5 +46,5 @@ jobs:
       - name: Sign and verify both Mac bundles with a temporary ad hoc signature
         run: node mac/check-sign.cjs
       - name: Boot, preview, reopen and shut down an iPhone Simulator
-        timeout-minutes: 7
+        timeout-minutes: 12
         run: node mac/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"

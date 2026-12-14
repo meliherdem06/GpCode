@@ -35,7 +35,7 @@ function createHub(dir) {
           close();
           child.kill();
         },
-        op === "screen" ? 5000 : op === "shutdown" ? 30000 : 180000,
+        op === "screen" ? 5000 : op === "boot" ? 180000 : 30000,
       );
       function finish({ error, image }) {
         clearTimeout(timer);

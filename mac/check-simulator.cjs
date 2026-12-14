@@ -15,9 +15,11 @@ const hub = require(path.resolve(process.argv[2], "ios-hub.js"));
     console.log("Boot", d.label);
     await control(d, "boot");
     assert.equal(d.on, true);
+    console.log("Device booted, requesting first frame");
     const frame = await control(d, "screen");
     assert.match(frame, /^data:image\/(png|jpeg);base64,/);
     assert.ok(frame.length > 512);
+    console.log("Frame received, reopening device");
     await control(d, "boot");
     assert.ok((await discover()).devices.find((x) => x.id === d.id)?.on);
   } finally {

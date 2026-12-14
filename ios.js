@@ -129,12 +129,27 @@ function simulator(
           attached.delete(id);
         }
       }
-      const data = await sim(["io", id, "screenshot", "--type=png", "-"], {
-        encoding: "buffer",
-      });
-      if (data.toString("ascii", 1, 4) !== "PNG")
-        throw Error("Simulator görüntüsü henüz hazır değil.");
-      return "data:image/png;base64," + data.toString("base64");
+      // SpringBoard may report boot completion before the display is ready.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const data = await sim(["io", id, "screenshot", "--type=png", "-"], {
+            encoding: "buffer",
+            timeout: 30000,
+            maxBuffer: 32 * 1024 * 1024,
+          });
+          if (data.toString("ascii", 1, 4) !== "PNG")
+            throw Error("Simulator görüntüsü henüz hazır değil.");
+          return "data:image/png;base64," + data.toString("base64");
+        } catch (e) {
+          if (attempt === 2 || /Shutdown|Invalid device/i.test(e.message)) {
+            const reason = e.killed
+              ? "Zaman aşımı"
+              : String(e.stderr || "").trim() || e.message;
+            throw Error("Simulator görüntüsü alınamadı. " + reason.slice(-300));
+          }
+          await new Promise((done) => setTimeout(done, 750 * (attempt + 1)));
+        }
+      }
     }
     if (op === "dark" || op === "light")
       return sim(["ui", id, "appearance", op]);

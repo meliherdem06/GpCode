@@ -128,3 +128,16 @@ test("a slow CoreSimulator cold start retries once with a longer timeout", async
   assert.equal(await host.list(), '{"devices":{}}');
   assert.deepEqual(attempts, [30000, 60000]);
 });
+test("first screen capture tolerates a late Simulator display", async () => {
+  let calls = 0;
+  const host = simulator(
+    async (file, args) => {
+      assert.equal(args[1], "io");
+      if (++calls === 1) throw Error("display unavailable");
+      return Buffer.from("\x89PNG", "latin1");
+    },
+    { resolve: async () => root },
+  );
+  assert.match(await host.control(device(), "screen"), /^data:image\/png/);
+  assert.equal(calls, 2);
+});
