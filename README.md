@@ -24,7 +24,7 @@ ChatGPT web görünümünde her profil ayrı Chromium depolama alanı kullanır.
 
 ## Gizlilik
 
-Profil adı ve manuel notlar Electron userData içindeki profiles.json dosyasında saklanır. Codex her profil için ayrı bir CODEX_HOME kullanır. Oturum bilgileri bu dizinde yerel dosyada saklanır. Bu dizini paylaşmayın. Mesajlar seçilen hesapla OpenAI'a iletilir. Codex boş çalışma dizini ve salt okunur ayarlarla başlar. Yazma izni profil başına uygulama oturumu boyunca geçerlidir. Terminal bu izinlerden bağımsız olarak Mac kullanıcı hesabının yetkileriyle çalışır. Profil silmek yerel oturumları kaldırır. Uzak hesabı silmez.
+Profil adı ve manuel notlar Electron userData içindeki profiles.json dosyasında saklanır. Codex her profil için ayrı bir CODEX_HOME kullanır. Oturum bilgileri bu dizinde yerel dosyada saklanır. Bu dizini paylaşmayın. Mesajlar ve ekler seçilen modele göre OpenAI, Anthropic veya Google’a iletilir. Codex boş çalışma dizini ve salt okunur ayarlarla başlar. Ortak projede hesap değişince yazma izni sıfırlanır. Terminal bu izinlerden bağımsız olarak Mac kullanıcı hesabının yetkileriyle çalışır. Profil silmek yerel oturumları kaldırır. Uzak hesabı silmez.
 
 Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-server/) ve [T3 Code CodexProvider](https://github.com/pingdotgg/t3code/blob/14b7f4a9/apps/server/src/provider/CodexProvider.ts).
 

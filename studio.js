@@ -22,6 +22,7 @@ function applyTheme() {
     );
 }
 let editor, editingFile, baseText, changeSet, questionKey;
+new ResizeObserver(() => editor?.resize()).observe($("#code"));
 $("#theme").value = localStorage.getItem("atelier-theme") || "day";
 $("#size").value = localStorage.getItem("size") || 14;
 $("#theme").onchange = $("#size").oninput = applyTheme;

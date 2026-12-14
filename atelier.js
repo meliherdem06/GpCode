@@ -157,7 +157,6 @@ function drawTabs() {
   for (const item of document.querySelectorAll("#tree [data-file]"))
     item.classList.toggle("selected", item.dataset.file === editingFile);
 }
-new ResizeObserver(() => editor?.resize()).observe($("#code"));
 $("#apiAdd").onclick = () => {
   if (panel === "web") hide();
   $("#apiError").textContent = "";
