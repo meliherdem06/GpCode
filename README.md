@@ -24,7 +24,7 @@ Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-se
 
 ## Çalışma alanı
 
-**Codex aç → Proje aç** ile güvendiğiniz bir klasör seçin. Klasör seçimi profil başına saklanır. Klasör değiştirmek o profildeki terminalleri kapatır. Projeyi yeniden seçtiğinizde sohbetleri geri gelir. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
+**Proje aç** ile güvendiğiniz bir klasör seçin. Klasör seçimi profil başına saklanır. Klasör değiştirmek o profildeki terminalleri kapatır. Projeyi yeniden seçtiğinizde sohbetleri geri gelir. Yeni sohbet açabilir, açık sohbetlere dönebilir, çalışan yanıtı durdurabilir ve görsel ekleyebilirsiniz. **Salt okunur** düğmesi ile Codex için proje düzenlemeyi etkinleştirebilirsiniz. Her işlem için ayrı onay sorulmaz.
 
 - **Terminal** panelinde macOS giriş kabuğunuz açılır. Control + ters tırnak ile paneli gizleyip açın. Gizlenen sekmeler çalışmaya devam eder. Son 5000 satır bellekte tutulur. Seçili çıktıyı **Seçimi ekle** ile mesaj taslağına alın. Kullanıcı dosyaları ve kabuk ayarları profiller arasında ortaktır.
 - **Dosyalar** ile klasörleri ve 512 KB altındaki metin dosyalarını görüntüleyin. Bir dosyayı mesaja eklemeden önce içerdiği gizli bilgileri kontrol edin.
@@ -60,7 +60,7 @@ Mesaj metinleri, başlıklar ve model seçimi profilin CODEX_HOME dizinindeki hi
 ## Telefon ve uzaktan erişim
 
 1. Güncel Codex CLI ile oturum açın. Mac ve telefonu aynı güvenilir özel IPv4 ağına veya birbirine erişebilen bir VPN'e bağlayın. İnternet üzerinden erişim için örneğin her iki cihazda Tailscale kullanabilirsiniz. Mac açık kalmalıdır.
-2. Mac’te **Codex aç → Telefon** menüsünde yerel IP veya VPN IP’sini seçin. Düzenleme ve cihaz izinlerini kapatın. **QR kodu oluştur** düğmesine basın. Yalnızca seçilen IP üzerinde rastgele bir HTTPS portu açılır. QR bağlantısını paylaşmayın.
+2. Mac’te **Telefon** menüsünde yerel IP veya VPN IP’sini seçin. Düzenleme ve cihaz izinlerini kapatın. **QR kodu oluştur** düğmesine basın. Yalnızca seçilen IP üzerinde rastgele bir HTTPS portu açılır. QR bağlantısını paylaşmayın.
 3. Telefon kamerasından iki dakika içinde QR kodunu açın. Varsayılan olarak her bağlantıda yeni bir yerel TLS sertifikası üretilir. Uyarı çıkarsa SHA-256 parmak izini Mac ile karşılaştırın. Doğrulayamıyorsanız devam etmeyin. Güvenilir özel sertifika kullanmak için Mac'te GPCODE_TLS_CERT ve GPCODE_TLS_KEY ortam değişkenlerine PEM dosyalarının yollarını verin. Sertifika seçili IP'yi kapsamalıdır.
 4. Mac’te istemci IP’sini kontrol edip onaylayın. Tek kullanımlık kod bir tarayıcı oturumu açar. Mobil web istemcisinden sohbet değiştirebilir, model ve kota bilgilerini görebilir, mesaj gönderebilir veya çalışan yanıtı durdurabilirsiniz. Tarayıcı sekmesini kapatırsanız yeniden eşleştirin. Yerel iOS veya Android uygulaması gerekmez.
 5. **Telefon bağlı → Bağlantıyı kes** ile erişimi iptal edin. Oturum en fazla bir saat sürer. Profil veya proje değişimi ve uygulamanın kapatılması da bağlantıyı keser.
@@ -79,7 +79,7 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 
 ### Hesap seçimi ve sohbet aktarımı
 
-**Codex aç → Hesaplar ve kotalar** ile profil ve model listesini görebilirsiniz. Model seçildiğinde, o modeli sunan ve meşgul olmayan profillerin bildirilmiş kota pencereleri karşılaştırılır. Her hesabın en düşük kalan yüzdesi puan olarak kullanılır. Altı dakikadan eski, süre aşımına uğramış, sıfır veya eksik kota öneriye girmez. Hesap düzeyindeki bu tahmin modele özel kullanım garantisi vermez. Otomatik hesap değişimi yapılmaz.
+**Hesaplar ve kotalar** ile profil ve model listesini görebilirsiniz. Model seçildiğinde, o modeli sunan ve meşgul olmayan profillerin bildirilmiş kota pencereleri karşılaştırılır. Her hesabın en düşük kalan yüzdesi puan olarak kullanılır. Altı dakikadan eski, süre aşımına uğramış, sıfır veya eksik kota öneriye girmez. Hesap düzeyindeki bu tahmin modele özel kullanım garantisi vermez. Otomatik hesap değişimi yapılmaz.
 
 **Sohbeti kopyala ve geç** onaydan sonra görünen metinleri hedef hesaptaki yeni bir Codex oturumuna aktarır. Kaynak kayıt korunur. Hedef hesabın kendi proje klasörü kullanılır. Görseller, cihaz izinleri, araç çıktıları ve dosya sistemi aktarılmaz. Eski sürümlerde araç kaydı olarak işaretlenmeyen metinler taşınabilir. Gizli bilgileri başka bir hesaba taşımadan önce sohbeti gözden geçirin. ChatGPT web oturumlarının geçmişine erişilmez.
 
