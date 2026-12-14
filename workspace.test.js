@@ -80,7 +80,8 @@ test("CLI switches only its own selected profile", () => {
       ]),
     );
     cmd("switch", "2");
-    assert.match(cmd("accounts"), /\* 2 Two/);
+    const accounts = require("node:util").stripVTControlCharacters(cmd("accounts"));
+    assert.match(accounts, /^\* 2 Two$/m);
   } finally {
     fs.rmSync(dir, { recursive: true });
   }
