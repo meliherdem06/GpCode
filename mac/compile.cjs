@@ -32,6 +32,7 @@ function compile(arch, out) {
 }
 if (process.platform === "darwin") {
   if (process.argv.includes("--dev")) {
+    require("./tools.cjs")(process.arch, path.join(root, ".native/codex"));
     try {
       compile(process.arch, path.join(root, ".native/GpDictate"));
     } catch {
@@ -46,6 +47,7 @@ if (process.platform === "darwin") {
         "GpCode.app",
         "Contents",
       );
+      require("./tools.cjs")(arch, path.join(contents, "Resources/codex"));
       compile(arch, path.join(contents, "Helpers/GpDictate"));
       for (const key of [
         "NSMicrophoneUsageDescription",

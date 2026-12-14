@@ -145,7 +145,7 @@ function showTasks() {
   $("#plan").textContent = s.plan ? "Plan açık" : "Plan";
   $("#plan").disabled = !!s.busy || !!queue.length;
   $("#write").disabled ||= !!s.plan || !!queue.length;
-  $("#chats").disabled = $("#newchat").disabled = !!s.busy || !!queue.length;
+  $("#newchat").disabled = !!s.busy || !!queue.length;
   $("#queue").disabled = !s.connected;
   const q = s.question,
     key = current.id + ":" + q?.id;

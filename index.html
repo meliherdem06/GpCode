@@ -264,10 +264,14 @@
     <h2><b>⌘</b> GpCode</h2>
     <button id="add" class="primary">＋ Hesap ekle</button>
     <nav></nav>
+    <div id="threads" hidden>
+      <button id="newchat">＋ Yeni sohbet</button>
+      <div id="chats" role="group" aria-label="Sohbetler"></div>
+    </div>
     <section hidden>
       <button id="overview" hidden>Hesaplar ve kotalar</button
-      ><button id="mode" class="primary">Codex aç</button
-      ><button id="edit">Profil ve web limiti</button>
+      ><button id="mode">ChatGPT Web</button
+      ><button id="edit">Hesabı düzenle</button>
       <button id="reload">ChatGPT ana sayfasını aç</button>
     </section>
     <form hidden>
@@ -279,23 +283,22 @@
           maxlength="80"
           pattern=".*\S.*"
       /></label>
-      <label
-        >ChatGPT’de seçtiğin model<input name="model" maxlength="60"
-      /></label>
-      <label
-        >Kalan hak (manuel)<input name="left" type="number" min="0"
-      /></label>
-      <label
-        >Yenilenme zamanı<input type="datetime-local" name="reset"
-      /></label>
+      <div id="webNotes">
+        <label
+          >ChatGPT’de seçtiğin model<input name="model" maxlength="60"
+        /></label>
+        <label
+          >Kalan hak (manuel)<input name="left" type="number" min="0"
+        /></label>
+        <label
+          >Yenilenme zamanı<input type="datetime-local" name="reset"
+        /></label>
+      </div>
       <button class="primary">Kaydet</button
       ><button type="button" id="cancel">Vazgeç</button>
       <button type="button" id="remove">Yerel oturumu sil</button>
     </form>
-    <p>
-      ⌘1 – ⌘9 ile hesap değiştir. Web modunda modeli ChatGPT menüsünden seç. Web
-      modeli ve limit bilgilerini sen güncellersin.
-    </p>
+    <p id="switchTip">⌘1 – ⌘9 ile hesap değiştir.</p>
     <details>
       <summary>Görünüm, dikte ve güncelleme</summary>
       <label
@@ -328,9 +331,10 @@
     </details>
   </aside>
   <div id="cx" hidden>
-    <div class="row">
-      <button id="phone">Telefon</button><button id="project">Proje aç</button
-      ><button id="write">Salt okunur</button>
+    <div id="projectBar">
+      <button id="project">Proje aç</button>
+      <button id="write">Salt okunur</button>
+      <button id="phone">Telefon</button>
     </div>
     <div class="row">
       <button data-open="terms">Terminal</button
@@ -343,34 +347,38 @@
     <header>
       <b>Codex</b><span id="account"></span><button id="refresh">Yenile</button>
     </header>
-    <button id="login">ChatGPT ile Codex’e bağlan</button>
     <div id="limits"></div>
-    <select id="models" aria-label="Codex modeli"></select>
-    <div class="row">
-      <select id="chats"></select
-      ><button id="newchat">＋ Sohbet</button
-      ><button id="stop" hidden>Durdur</button>
-    </div>
     <small id="notice"></small>
     <div id="questions" hidden></div>
     <div id="log"></div>
-    <div class="row">
-      <button id="plan">Plan</button><button id="voice">Dikte</button
-      ><button id="queue">Sıraya al</button
-      ><button id="attach">Görsel ekle</button
-      ><input
-        type="file"
-        hidden
-        id="upload"
-        accept="image/png,image/jpeg,image/webp"
-      /><button hidden id="discard">Görseli kaldır ×</button>
+    <div id="composer">
+      <textarea
+        id="prompt"
+        placeholder="Bir görev yaz veya soru sor…   ⌘ Enter"
+      ></textarea>
+      <div class="row">
+        <button id="plan">Plan</button><button id="voice">Dikte</button
+        ><button id="queue">Sıraya al</button
+        ><button id="attach">Görsel ekle</button
+        ><input
+          type="file"
+          hidden
+          id="upload"
+          accept="image/png,image/jpeg,image/webp"
+        /><button hidden id="discard">Görseli kaldır ×</button>
+      </div>
+      <div id="listening" hidden>
+        <small id="speechText" role="status"></small
+        ><button id="cancelVoice">İptal</button>
+      </div>
+
+      <div id="composerBar">
+        <label for="models">Model</label>
+        <select id="models" aria-label="Model seç"></select>
+        <button id="stop" hidden>Durdur</button>
+        <button id="send" class="primary">Gönder</button>
+      </div>
     </div>
-    <div id="listening" hidden>
-      <small id="speechText" role="status"></small
-      ><button id="cancelVoice">İptal</button>
-    </div>
-    <textarea id="prompt" placeholder="Mesaj yaz…   ⌘ Enter"></textarea>
-    <button id="send" class="primary">Gönder</button>
   </div>
   <div id="panel" hidden>
     <div class="row">
@@ -526,11 +534,16 @@
     <small id="cert"></small><button id="unlink">Bağlantıyı kes</button>
   </dialog>
   <main>
-    <h1>İlk hesabını ekle</h1>
-    <p>
-      Her hesap kendi ChatGPT oturumunda açılır.<br />Giriş bilgilerini yalnızca
-      ChatGPT sayfasına gir.
-    </p>
+    <div id="welcome">
+      <div class="brandMark">⌘</div>
+      <h1>GpCode</h1>
+      <p id="loginStatus" role="status">
+        Sohbetlerine ve modellerine erişmek için ChatGPT hesabını bağla.
+      </p>
+      <button class="primary" id="login">ChatGPT ile giriş yap</button>
+      <button id="cancelLogin" hidden>Girişi iptal et</button>
+      <small>Giriş, tarayıcında OpenAI üzerinden yapılır.</small>
+    </div>
   </main>
   <script src="status.js"></script>
   <script src="node_modules/@xterm/xterm/lib/xterm.js"></script>

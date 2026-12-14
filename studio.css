@@ -77,7 +77,6 @@ b {
   min-width: 55px;
 }
 #cx #models,
-#cx #chats,
 #cx #prompt {
   padding: 8px;
 }
@@ -189,4 +188,158 @@ summary {
 }
 #listening button {
   width: auto;
+}
+#welcome {
+  max-width: 380px;
+  padding: 24px;
+}
+.brandMark {
+  display: inline-grid;
+  place-items: center;
+  background: var(--mine);
+  color: var(--accent);
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  font-size: 32px;
+}
+#welcome h1 {
+  margin: 16px 0 8px;
+  letter-spacing: -1px;
+}
+#welcome p {
+  line-height: 1.6;
+  margin: 0 0 20px;
+}
+#welcome small {
+  display: block;
+  margin-top: 14px;
+}
+#composerBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#composerBar #models {
+  width: auto;
+  min-width: 0;
+  max-width: 62%;
+}
+#composerBar #send {
+  width: auto;
+  margin-left: auto;
+  padding: 10px 20px;
+}
+#cx #limits {
+  overflow: auto;
+}
+nav strong,
+#account {
+  overflow-wrap: anywhere;
+}
+#threads {
+  padding: 12px 0;
+  margin: 14px 0;
+  border-block: 1px solid var(--border);
+}
+#chats {
+  max-height: 30vh;
+  overflow: auto;
+}
+#chats button,
+#newchat,
+aside section button,
+#projectBar button,
+#cx [data-open],
+#cx #composer .row button {
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  margin: 1px 0;
+  padding: 9px 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#newchat,
+#cx #project {
+  color: var(--accent);
+  font-weight: 600;
+}
+#chats button.selected,
+#cx button:not(.primary):hover,
+aside button:not(.primary):hover,
+#cx #composer #plan.selected {
+  background: var(--mine);
+}
+#projectBar,
+#cx #composer .row,
+#cx .row:has([data-open]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+#projectBar button,
+#cx #composer .row button,
+#cx .row [data-open] {
+  width: auto;
+  flex: 0 1 auto;
+  font-size: 12px;
+}
+#cx #project {
+  margin-right: auto;
+  max-width: 50%;
+  font-size: 14px;
+}
+#cx .row:has([data-open]) {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+#cx header {
+  font-size: 12px;
+  color: var(--muted);
+}
+#cx #refresh {
+  margin-left: auto;
+  font-size: 12px;
+}
+#cx #log:empty {
+  display: grid;
+  place-items: center;
+}
+#log:empty::before {
+  content: attr(data-empty);
+  color: var(--muted);
+  font-size: 18px;
+}
+#composer {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+}
+#composer:focus-within {
+  border-color: var(--accent);
+}
+#cx #prompt {
+  background: transparent;
+  border: 0;
+  outline: none;
+  margin: 0;
+}
+#composerBar {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+#composerBar label {
+  margin: 0;
+}
+#composerBar #stop {
+  width: auto;
+  margin-left: auto;
 }

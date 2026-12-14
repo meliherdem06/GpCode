@@ -27,6 +27,15 @@ jobs:
             cpu="$arch"
             if [ "$cpu" = "x64" ]; then cpu=x86_64; fi
             lipo "$contents/Helpers/GpDictate" -verify_arch "$cpu"
+            for tool in bin/codex bin/codex-code-mode-host codex-path/rg; do
+              lipo "$contents/Resources/codex/$tool" -verify_arch "$cpu"
+            done
+            if [ "$cpu" = "$(uname -m)" ]; then "$contents/Resources/codex/bin/codex" --version; fi
             plutil -extract NSMicrophoneUsageDescription raw "$contents/Info.plist"
             plutil -extract NSSpeechRecognitionUsageDescription raw "$contents/Info.plist"
           done
+      - name: Check bundled ChatGPT authorization without signing in
+        run: |
+          arch=$(node -p process.arch)
+          export PATH="$PWD/dist/GpCode-darwin-$arch/GpCode.app/Contents/Resources/codex/bin:$PATH"
+          node mac/check-login.cjs

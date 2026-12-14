@@ -20,7 +20,22 @@ let browser, upgrade, voice;
 const tasks = require("./tasks"),
   review = require("./review");
 const clients = new Map();
-let mode = false;
+let mode = true;
+let signingIn;
+async function signIn(id) {
+  const c = connect(id);
+  if (
+    signingIn &&
+    signingIn !== c &&
+    (signingIn.loginId || signingIn.startingLogin)
+  )
+    throw Error("Önce diğer hesaptaki girişi tamamla veya iptal et.");
+  signingIn = c;
+  await c.ready;
+  if (c.dead) throw Error(c.state.status);
+  if (active !== id || !mode || c.state.connected) return;
+  await c.login((url) => require("electron").shell.openExternal(url));
+}
 if (process.platform === "darwin")
   process.env.PATH += ":/opt/homebrew/bin:/usr/local/bin";
 const remote = require("./remote");
@@ -147,7 +162,7 @@ function warm(p) {
     )
       e.preventDefault();
   });
-  web.loadURL("https://chatgpt.com/").catch(() => {});
+
   layout();
 }
 function select(id) {
@@ -165,7 +180,12 @@ function select(id) {
       save(profiles.map((x) => (x.id === id ? { ...x, enabled: true } : x)));
     connect(id);
     win.webContents.focus();
-  } else views.get(id).webContents.focus();
+  } else {
+    const web = views.get(id).webContents;
+    if (!web.getURL() || web.getURL() === "about:blank")
+      web.loadURL("https://chatgpt.com/").catch(() => {});
+    web.focus();
+  }
   render();
 }
 async function command(event, op, data) {
@@ -177,6 +197,27 @@ async function command(event, op, data) {
   if (op === "dictate" && data.op === "cancel") return voice(data);
   if (op === "updates") return upgrade(data.op);
   const p = profiles.find((x) => x.id === data?.id);
+  if (op === "add-account") {
+    if ((signingIn?.loginId || signingIn?.startingLogin) && !signingIn.dead) {
+      mode = true;
+      select([...clients].find(([, c]) => c === signingIn)?.[0]);
+      return;
+    }
+    const next = {
+      ...profile({
+        label: "Hesap " + (profiles.length + 1),
+        model: "",
+        left: "",
+      }),
+      enabled: true,
+      autoLabel: true,
+    };
+    save([...profiles, next]);
+    warm(next);
+    mode = true;
+    select(next.id);
+    return signIn(next.id);
+  }
   if (op === "mode" && p) {
     mode = !mode;
     select(p.id);
@@ -344,14 +385,8 @@ async function command(event, op, data) {
       c.write({ id: c.state.question.id, result: { answers } });
       c.update({ question: null });
     }
-    if (op === "cx-login" && !c.state.connected) {
-      const { authUrl } = await c.rpc("account/login/start", {
-        type: "chatgpt",
-      });
-      if (new URL(authUrl).origin !== "https://auth.openai.com")
-        throw Error("url");
-      await require("electron").shell.openExternal(authUrl);
-    }
+    if (op === "cx-login") return signIn(p.id);
+    if (op === "cx-cancel-login") return c.cancelLogin();
     if (op === "cx-refresh" && link) disconnect();
     if (op === "cx-refresh") await c.refresh();
     if (op === "cx-model") c.choose(data.model);
@@ -475,9 +510,9 @@ app.whenReady().then(() => {
   );
   for (const p of profiles) {
     warm(p);
-    if (p.enabled) connect(p.id);
+    if (p.enabled || p === profiles[0]) connect(p.id);
   }
   active = profiles[0]?.id;
-  if (active) views.get(active).setVisible(true);
+
   win.loadFile("index.html");
 });

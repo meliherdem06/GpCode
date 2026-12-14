@@ -83,7 +83,7 @@ function chat(index) {
   action("cx-thread", { index });
 }
 $("#newchat").onclick = () => chat(-1);
-$("#chats").onchange = (e) => chat(Number(e.target.value));
+
 let splitTab;
 $("#split").onclick = () => {
   if (splitTab) {

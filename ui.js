@@ -5,6 +5,7 @@ function openForm(p) {
   editing = p?.id;
   HTMLFormElement.prototype.reset.call(form);
   if (p) {
+    $("#webNotes").hidden = state.mode;
     for (const k of ["label", "model", "left"])
       form.elements[k].value = p[k] ?? "";
     if (p.reset) {
@@ -18,7 +19,18 @@ function openForm(p) {
   form.hidden = false;
   form.elements.label.focus();
 }
-$("#add").onclick = () => openForm();
+async function startLogin(add) {
+  $("#login").disabled = $("#add").disabled = true;
+  try {
+    if (add || !current) await gp.send("add-account");
+    else await action("cx-login");
+  } catch (error) {
+    $("#loginStatus").textContent = error.message;
+  } finally {
+    $("#login").disabled = $("#add").disabled = false;
+  }
+}
+$("#add").onclick = () => startLogin(true);
 $("#edit").onclick = () => openForm(current);
 $("#cancel").onclick = () => (form.hidden = true);
 $("#remove").onclick = () =>
@@ -42,8 +54,11 @@ function draw() {
     ...state.profiles.map((p, i) => {
       const b = document.createElement("button");
       if (p === current) b.className = "selected";
+      const session = state.sessions[p.id];
+      const label =
+        p.autoLabel && session?.connected ? session.status : p.label;
       for (const [tag, value] of [
-        ["strong", (i < 9 ? "⌘" + (i + 1) + "  " : "") + p.label],
+        ["strong", (i < 9 ? "⌘" + (i + 1) + "  " : "") + label],
         ["small", state.mode ? state.sessions[p.id]?.model : p.model],
         [
           "small",
@@ -73,13 +88,13 @@ gp.listen((s) => {
   current = s.profiles.find((p) => p.id === s.active);
   $("#prompt").value = drafts.get(draftKey()) || "";
   $("#overview").hidden = !current || !s.mode;
-  $("#cx").hidden = !current || !s.mode;
-  $("#mode").textContent = s.mode ? "ChatGPT web aç" : "Codex aç";
+  $("#switchTip").hidden = !current;
+  $("#mode").textContent = s.mode ? "ChatGPT Web" : "Çalışma alanına dön";
   $("#reload").hidden = s.mode;
   display();
   form.hidden = true;
   $("section").hidden = !current;
-  $("main").style.display = current ? "none" : "grid";
+
   draw();
 });
 setInterval(() => state && draw(), 30000);
@@ -98,9 +113,21 @@ function summary(s) {
     : "Kota alınamadı";
 }
 function display() {
-  if (!current || !state.mode) return;
-  const s = state.sessions[current.id];
-  if (!s) return;
+  const s = state.sessions[current?.id];
+  const welcome = !current || (state.mode && !s?.connected);
+  $("main").hidden = !welcome;
+  $("#threads").hidden = !state.mode || welcome;
+  $("#cx").hidden = !state.mode || !current || welcome;
+  $("#loginStatus").textContent = s?.signingIn
+    ? "Tarayıcıda girişini tamamla. Modellerin burada otomatik yüklenecek."
+    : s?.status && s.status !== "ChatGPT ile giriş yap"
+      ? s.status
+      : "Model seçmek ve projende çalışmak için ChatGPT hesabını bağla.";
+  $("#login").textContent = s?.signingIn
+    ? "Tarayıcıyı tekrar aç"
+    : "ChatGPT ile giriş yap";
+  $("#cancelLogin").hidden = !s?.signingIn;
+  if (!current || !state.mode || !s?.connected) return;
   $("#notice").textContent =
     s.historyError ||
     (s.device ? "Cihaz izni açık · " + s.device + " · tek yanıt" : "");
@@ -112,18 +139,47 @@ function display() {
   $("#write").disabled = !current.folder || s.busy;
   $("#write").textContent = s.writable ? "Düzenleme açık" : "Salt okunur";
   $("#stop").hidden = !s.busy;
-  $("#chats").disabled = $("#newchat").disabled = s.busy;
-  $("#chats").replaceChildren(
-    ...s.titles.map((name, i) => new Option(name, i, false, i === s.index)),
-  );
+  const chats = $("#chats");
+  const locked = !!s.busy || !!s.queue?.length;
+  const chatKey = JSON.stringify([current.id, s.titles, s.index, locked]);
+  if (chats.dataset.key !== chatKey) {
+    chats.dataset.key = chatKey;
+    chats.replaceChildren(
+      ...s.titles
+        .map((title, i) => {
+          const item = document.createElement("button");
+          item.textContent = item.title = title;
+          item.classList.toggle("selected", i === s.index);
+          item.disabled = locked;
+          item.onclick = () => chat(i);
+          return item;
+        })
+        .reverse(),
+    );
+  }
   $("#account").textContent = s.status;
-  $("#login").hidden = !!s.connected;
-  $("#models").replaceChildren(
-    ...s.models.map((m) => new Option(m.label, m.id, false, m.id === s.model)),
-  );
-  $("#models").disabled = s.busy || !s.connected;
-  $("#send").disabled = s.busy || !s.model || !s.connected;
-  $("#send").textContent = s.busy ? "Yanıt bekleniyor…" : "Gönder";
+  const models = $("#models");
+  const options = s.models.length
+    ? s.models.map((m) => [m.label, m.id])
+    : [
+        [
+          s.loadingModels ? "Modeller yükleniyor…" : "Model alınamadı · Yenile",
+          "",
+        ],
+      ];
+  const signature = JSON.stringify(options);
+  if (models.dataset.catalog !== signature) {
+    models.replaceChildren(
+      ...options.map(([name, id]) => new Option(name, id)),
+    );
+    models.dataset.catalog = signature;
+  }
+  models.value = s.model || "";
+  models.disabled = s.busy || !s.models.length;
+  $("#refresh").textContent =
+    !s.models.length && !s.loadingModels ? "Modelleri yeniden yükle" : "Yenile";
+  $("#send").disabled = s.busy || !models.value;
+  $("#send").hidden = s.busy;
   $("#limits").replaceChildren(
     ...s.limits.map((l) => {
       const box = document.createElement("small"),
@@ -146,13 +202,13 @@ function display() {
       return box;
     }),
   );
-  if (!s.limits.length)
-    $("#limits").textContent = s.connected
-      ? "Codex kotası alınamadı."
-      : "Codex CLI gereklidir. Bu profilin hesabıyla tarayıcıdan giriş yap.";
+  if (!s.limits.length) $("#limits").textContent = "Codex kotası alınamadı.";
   showTasks();
   overview();
   const log = $("#log");
+  log.dataset.empty = current.folder
+    ? "Bu projede ne yapmak istiyorsun?"
+    : "Bir proje aç veya sohbet başlat";
   log.replaceChildren(
     ...s.messages.map((m) => {
       const el = document.createElement("article");
@@ -189,7 +245,8 @@ async function action(op, data = {}) {
   }
 }
 $("#mode").onclick = () => action("mode");
-$("#login").onclick = () => action("cx-login");
+$("#login").onclick = () => startLogin(false);
+$("#cancelLogin").onclick = () => action("cx-cancel-login");
 $("#refresh").onclick = () => action("cx-refresh");
 $("#models").onchange = (e) => action("cx-model", { model: e.target.value });
 $("#send").onclick = async () => {

@@ -96,8 +96,23 @@ class Client {
     };
     for (const k of ["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"])
       delete env[k];
+    const bundled =
+      process.platform === "darwin" && process.versions.electron
+        ? path.join(
+            process.defaultApp
+              ? path.join(__dirname, ".native")
+              : process.resourcesPath,
+            "codex",
+          )
+        : null;
+    if (bundled)
+      env.PATH = [
+        path.join(bundled, "bin"),
+        path.join(bundled, "codex-path"),
+        env.PATH,
+      ].join(":");
     const child = (this.child = launch(
-      "codex",
+      bundled ? path.join(bundled, "bin/codex") : "codex",
       [
         "app-server",
         "-c",
@@ -159,11 +174,19 @@ class Client {
     if (this.dead) return;
     this.persist();
     this.dead = true;
+    this.loginId = null;
     clearTimeout(this.debounce);
     clearInterval(this.timer);
     for (const finish of this.pending.values()) finish({ error: true });
     this.child.kill();
-    this.update({ status, busy: false, connected: false, limits: [] });
+    this.update({
+      status,
+      busy: false,
+      connected: false,
+      limits: [],
+      signingIn: false,
+      models: [],
+    });
   }
   update(next) {
     Object.assign(this.state, next);
@@ -185,6 +208,37 @@ class Client {
     this.timer = setInterval(() => {
       if (this.state.connected) this.quota();
     }, 300000);
+  }
+  async login(open) {
+    if (this.startingLogin || this.state.connected) return;
+    this.startingLogin = true;
+    try {
+      if (!this.loginId) {
+        const { authUrl, loginId } = await this.rpc("account/login/start", {
+          type: "chatgpt",
+        });
+        if (!loginId || new URL(authUrl).origin !== "https://auth.openai.com")
+          throw Error("invalid login");
+        this.loginId = loginId;
+        this.loginUrl = authUrl;
+      }
+      this.update({ signingIn: true, status: "Tarayıcıda giriş bekleniyor…" });
+      await open(this.loginUrl);
+    } catch {
+      await this.cancelLogin();
+      this.update({
+        status: "Giriş açılamadı. Diğer Codex girişlerini kapatıp tekrar dene.",
+      });
+    } finally {
+      this.startingLogin = false;
+    }
+  }
+  async cancelLogin() {
+    const loginId = this.loginId;
+    this.loginId = this.loginUrl = null;
+    this.update({ signingIn: false, status: "ChatGPT ile giriş yap" });
+    if (loginId)
+      await this.rpc("account/login/cancel", { loginId }).catch(() => {});
   }
   async refresh() {
     const { account } = await this.rpc("account/read", { refreshToken: false });
@@ -229,8 +283,21 @@ class Client {
         limits: [],
         models: [],
       });
-    this.update({ connected: true, status: account.email || account.type });
-    await Promise.all([this.quota(), this.catalog()]);
+    this.loginId = this.loginUrl = null;
+    this.update({
+      connected: true,
+      signingIn: false,
+      status: account.email || account.type,
+      loadingModels: true,
+    });
+    await Promise.all([
+      this.quota(),
+      this.catalog()
+        .catch(() => {
+          this.update({ models: [], model: null });
+        })
+        .finally(() => this.update({ loadingModels: false })),
+    ]);
   }
   async catalog() {
     let cursor = null,
@@ -242,7 +309,7 @@ class Client {
           .filter((m) => !m.hidden)
           .map((m) => ({
             id: m.model || m.id,
-            label: m.displayName || m.id,
+            label: m.displayName || m.model || m.id,
             default: m.isDefault,
           })),
       );
@@ -265,9 +332,13 @@ class Client {
   }
   event({ method, params: p }) {
     if (method === "account/login/completed") {
+      if (p.loginId && p.loginId !== this.loginId) return;
+      this.loginId = this.loginUrl = null;
+      this.update({ signingIn: false, status: "Hesap doğrulanıyor…" });
       if (p.success)
         this.refresh().catch(() => this.update({ status: "Hesap okunamadı" }));
       else this.update({ status: "Giriş başarısız" });
+      return;
     }
     if (method === "account/rateLimits/updated" && this.state.connected) {
       clearTimeout(this.debounce);

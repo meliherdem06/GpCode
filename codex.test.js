@@ -92,3 +92,81 @@ test("independent profiles, model pagination, turn and quota refresh", async (t)
   assert.equal(turns[1].sandboxPolicy.type, "workspaceWrite");
   assert.equal(turns[0].sandboxPolicy.type, "readOnly");
 });
+
+test("ChatGPT sign-in reopens one browser flow, loads models and recovers from catalog errors", async () => {
+  const c = Object.create(Client.prototype);
+  c.state = {};
+  c.notify = () => {};
+  const opened = [],
+    calls = [];
+  let offline = true;
+  c.rpc = async (method, params) => {
+    calls.push(method);
+    if (method === "account/login/start") {
+      assert.equal(params.type, "chatgpt");
+      return {
+        loginId: "session",
+        authUrl: "https://auth.openai.com/authorize",
+      };
+    }
+    if (method === "account/read")
+      return { account: { email: "demo@example.org" } };
+    if (method === "model/list") {
+      if (offline) throw Error("offline");
+      return {
+        data: [
+          { model: "hidden", hidden: true },
+          { model: "a" },
+          { model: "b", isDefault: true },
+        ],
+      };
+    }
+    return {};
+  };
+  await c.login((url) => opened.push(url));
+  await c.login((url) => opened.push(url));
+  assert.equal(opened.length, 2);
+  assert.deepEqual(calls, ["account/login/start"]);
+  assert.equal(c.state.signingIn, true);
+  c.event({
+    method: "account/login/completed",
+    params: { loginId: "session", success: true },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(c.state.connected, true);
+  assert.equal(c.state.signingIn, false);
+  assert.deepEqual(c.state.models, []);
+  offline = false;
+  await c.refresh();
+  assert.equal(c.state.model, "b");
+  assert.deepEqual(
+    c.state.models.map((m) => m.label),
+    ["a", "b"],
+  );
+  c.choose("a");
+  assert.equal(c.state.model, "a");
+});
+test("sign-in only opens OpenAI and ignores cancelled callbacks", async () => {
+  const c = Object.create(Client.prototype);
+  c.state = {};
+  c.notify = () => {};
+  let opened = false,
+    url = "https://auth.openai.com.example.org/";
+  c.rpc = async () => ({ loginId: "one", authUrl: url });
+  await c.login(() => {
+    opened = true;
+  });
+  assert.equal(opened, false);
+  url = "https://auth.openai.com/authorize";
+  await c.login(() => {
+    opened = true;
+  });
+  assert.ok(opened);
+  await c.cancelLogin();
+  c.event({
+    method: "account/login/completed",
+    params: { loginId: "one", success: true },
+  });
+  assert.equal(c.state.signingIn, false);
+  assert.ok(!c.state.connected);
+});
