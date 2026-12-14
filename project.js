@@ -5,14 +5,23 @@ const hash = (s) => crypto.createHash("sha256").update(s).digest("hex");
 const projectId = (folder) => "project-" + hash(folder);
 const context = (messages) =>
   messages
+    .slice(
+      Math.max(
+        0,
+        messages.findLastIndex((m) => m.summary),
+      ),
+    )
     .filter((m) => m.text && !m.activity && !m.error)
-    .map((m) => ({ role: m.user ? "user" : "assistant", text: m.text }));
+    .map((m) => ({
+      role: m.user || m.summary ? "user" : "assistant",
+      text: m.summary ? "Önceki konuşmanın özeti:\n" + m.text : m.text,
+    }));
 
 // A folder has one local transcript. Provider sessions and tokens never move.
 class Project {
   constructor(root, folder) {
     this.folder = folder;
-    this.dir = path.join(root, "projects", projectId(folder));
+    this.dir = path.join(root, "projects", projectId(folder || ""));
     fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     this.file = path.join(this.dir, "chats.json");
   }
@@ -48,6 +57,8 @@ class Project {
     this.active = c;
     this.key = key;
     this.models = data.models;
+    this.efforts = data.efforts || {};
+    c.state.efforts = this.efforts[key] || {};
     // Keep a foreign thread identifier out of the active client, but preserve
     // it on disk until a new account actually sends a message.
     this.previous = data.chats;
@@ -84,6 +95,7 @@ class Project {
     if (this.active !== c) return;
     const { index, model, messages } = c.state;
     if (model) this.models[this.key] = model;
+    this.efforts[this.key] = c.state.efforts || {};
     const prev = c.chats[index];
     c.chats[index] = {
       owner: prev?.owner || this.key,
@@ -99,7 +111,12 @@ class Project {
     );
     fs.writeFileSync(
       tmp,
-      JSON.stringify({ chats, index, models: this.models }),
+      JSON.stringify({
+        chats,
+        index,
+        models: this.models,
+        efforts: this.efforts,
+      }),
       { mode: 0o600 },
     );
     fs.renameSync(tmp, this.file);

@@ -23,6 +23,10 @@ jobs:
         run: |
           for arch in arm64 x64; do
             contents="dist/GpCode-darwin-$arch/GpCode.app/Contents"
+            test -x "$contents/MacOS/GpCode"
+            test "$(plutil -extract CFBundleName raw -o - "$contents/Info.plist")" = GpCode
+            icon=$(plutil -extract CFBundleIconFile raw -o - "$contents/Info.plist")
+            cmp mac/GpCode.icns "$contents/Resources/$icon"
             test -x "$contents/Helpers/GpDictate"
             cpu="$arch"
             if [ "$cpu" = "x64" ]; then cpu=x86_64; fi

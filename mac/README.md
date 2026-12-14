@@ -1,5 +1,7 @@
 # GpCode’u kendi Mac’inde imzalama
 
+Önceden imza ve noter hesabını kurduysan temiz ve güncel main dalında `npm ci && npm run ship:mac` çalıştır. Bu komut iki mimariyi test, paketleme, imza ve noter kontrollerinden sonra GitHub Releases üzerinde herkese açık olarak yayımlar.
+
 Bu akış GitHub üzerinden Mac App Store dışında dağıtım içindir. Apple Developer Program üyeliğinin etkin olması, Developer ID Application sertifikası ve onunla eşleşen özel anahtarın Mac’teki Anahtar Zinciri’nde bulunması gerekir. Ücretsiz Personal Team veya yalnızca Apple Development sertifikası yeterli olmaz.
 
 ## 1. Bir defalık hazırlık

@@ -1,18 +1,19 @@
 {
   "name": "gpcode",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "main": "main.js",
   "scripts": {
-    "start": "electron .",
+    "start": "node mac/start.cjs",
     "test": "node --test *.test.js",
-    "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop --no-asar --ignore='^/node_modules/node-pty/(build|prebuilds/win32)' --ignore='^/[^/]+[.]test[.]js$' --ignore='^/node_modules/ace-builds/(src|src-min|src-noconflict)/' --ignore='^/(\\.native|mac)(/|$)|^/\\.env|\\.(p12|p8|pem|key|provisionprofile)$' --ignore='^/\\.(github|npmrc|netrc|ssh)(/|$)'",
+    "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop --no-asar --ignore='^/node_modules/node-pty/(build|prebuilds/win32)' --ignore='^/[^/]+[.]test[.]js$' --ignore='^/node_modules/ace-builds/(src|src-min|src-noconflict)/' --ignore='^/(\\.native|mac)(/|$)|^/\\.env|\\.(p12|p8|pem|key|provisionprofile)$' --ignore='^/\\.(github|npmrc|netrc|ssh)(/|$)' --icon=mac/GpCode.icns",
     "postinstall": "node prepare-pty.js",
     "premac": "node prepare-pty.js",
-    "prestart": "node mac/compile.cjs --dev",
+    "prestart": "node prepare-pty.js",
     "postmac": "node mac/compile.cjs",
     "release:mac": "node mac/release.cjs",
-    "publish:mac": "node mac/release.cjs --publish"
+    "publish:mac": "node mac/release.cjs --publish",
+    "ship:mac": "gh auth status --hostname github.com && npm run release:mac && npm run publish:mac"
   },
   "devDependencies": {
     "@electron/osx-sign": "^2.7.2",
@@ -31,5 +32,6 @@
   },
   "bin": {
     "gpcode": "cli.js"
-  }
+  },
+  "productName": "GpCode"
 }

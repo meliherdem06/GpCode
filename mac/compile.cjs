@@ -39,7 +39,9 @@ if (process.platform === "darwin") {
       console.warn("Swift derlenemedi. Sistem diktesi kullanılacak.");
     }
   } else
-    for (const arch of ["arm64", "x64"]) {
+    for (const arch of process.argv.includes("--native")
+      ? [process.arch]
+      : ["arm64", "x64"]) {
       const contents = path.join(
         root,
         "dist",

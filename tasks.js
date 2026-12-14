@@ -32,6 +32,7 @@ async function parallel(c, prompts) {
   )
     throw Error("Geçersiz görev");
   const model = c.state.model;
+  const effort = require("./reasoning").current(c.state);
   c.choose(model);
   const jobs = prompts.map((prompt) => ({
     prompt,
@@ -51,6 +52,7 @@ async function parallel(c, prompts) {
         const turn = await c.rpc("turn/start", {
           threadId: job.thread,
           model,
+          effort,
           input: [{ type: "text", text: job.prompt, text_elements: [] }],
           approvalPolicy: "never",
           sandboxPolicy: { type: "readOnly", networkAccess: false },
@@ -83,6 +85,7 @@ function enqueue(c, text) {
   c.state.queue.push({
     text,
     model: c.state.model,
+    effort: require("./reasoning").current(c.state),
     plan: c.state.plan,
     writable: !!c.state.writable,
   });
@@ -101,6 +104,12 @@ function drain(c) {
     return c.update({ paused: true });
   s.queue.shift();
   c.choose(task.model);
+  if (
+    task.effort === null ||
+    (task.effort &&
+      s.models.find((m) => m.id === task.model)?.efforts?.includes(task.effort))
+  )
+    require("./reasoning").select(c, task.effort);
   c.send(task.text).catch(() => {
     s.queue.unshift(task);
     c.update({ paused: true });

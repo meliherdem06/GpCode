@@ -337,6 +337,10 @@ class Client {
             id: m.model || m.id,
             label: m.displayName || m.model || m.id,
             default: m.isDefault,
+            efforts: (m.supportedReasoningEfforts || [])
+              .map((x) => x.reasoningEffort)
+              .filter(Boolean),
+            defaultEffort: m.defaultReasoningEffort,
           })),
       );
       cursor = page.nextCursor;
@@ -370,6 +374,7 @@ class Client {
       clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.quota(), 1000);
     }
+    if (this.summaryEvent?.(method, p)) return;
     if (tasks.handleWorker(this, method, p)) return;
     if (!this.thread || p?.threadId !== this.thread) return;
     if (method === "turn/plan/updated") this.update({ steps: p.plan || [] });
@@ -435,6 +440,7 @@ class Client {
     if (this.state.busy || !text.trim() || !this.state.connected)
       throw Error("unavailable");
     const model = this.state.model;
+    const effort = require("./reasoning").current(this.state);
     this.choose(model);
     this.history?.authorize?.(this);
     if (this.provider) return require("./providers").send(this, text, image);
@@ -496,6 +502,7 @@ class Client {
       await this.rpc("turn/start", {
         threadId: this.thread,
         model,
+        effort,
         input: [
           { type: "text", text, text_elements: [] },
           ...(image ? [{ type: "image", url: image }] : []),
@@ -506,7 +513,7 @@ class Client {
           mode: this.state.plan ? "plan" : "default",
           settings: {
             model,
-            reasoning_effort: null,
+            reasoning_effort: effort,
             developer_instructions: null,
           },
         },

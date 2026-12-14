@@ -263,7 +263,9 @@
   <link rel="stylesheet" href="atelier.css" />
   <!-- Atölye -->
   <aside>
-    <h2 id="sideBrand"><b>⌘</b> GpCode</h2>
+    <h2 id="sideBrand">
+      <img src="mobile/icon.svg" width="30" alt="" /> GpCode
+    </h2>
     <div id="explorer" hidden>
       <div class="eyebrow">
         Dosyalar
@@ -278,7 +280,7 @@
     </div>
     <div id="threads" hidden>
       <div class="eyebrow">
-        Sohbetler<button
+        Ortak sohbetler<button
           id="newchat"
           title="Yeni sohbet"
           aria-label="Yeni sohbet"
@@ -286,7 +288,7 @@
           ＋
         </button>
       </div>
-      <div id="chats" role="group" aria-label="Sohbetler"></div>
+      <div id="chats" role="group" aria-label="Ortak sohbetler"></div>
     </div>
     <div id="profileBox">
       <div class="eyebrow">Hesaplar</div>
@@ -349,7 +351,7 @@
       <label
         >Metin boyutu<input id="size" type="range" min="12" max="20" value="14"
       /></label>
-      <small id="release">GpCode 0.7.0</small
+      <small id="release">GpCode 0.8.0</small
       ><button id="check">Güncelleme denetle</button
       ><button id="install" class="primary" hidden>
         Yeniden başlat ve güncelle</button
@@ -357,7 +359,9 @@
     </details>
   </aside>
   <div id="topbar" hidden>
-    <div class="brand"><span data-icon="square-terminal"></span>GpCode</div>
+    <div class="brand">
+      <img src="mobile/icon.svg" width="30" alt="" />GpCode
+    </div>
     <div id="projectBar">
       <button id="project">Proje aç</button>
       <button id="write">Salt okunur</button>
@@ -418,6 +422,8 @@
   <div id="cx" hidden>
     <div id="threadHeading">
       <span data-icon="messages-square"></span><strong id="threadName"></strong
+      ><button id="compact" title="Sohbeti özetleyip bağlamı kısalt">
+        Sıkıştır</button
       ><button
         id="newThread"
         aria-label="Yeni sohbet"
@@ -454,6 +460,10 @@
         ><button id="cancelVoice">İptal</button>
       </div>
 
+      <div id="effortBar">
+        <label for="effort">Akıl yürütme</label>
+        <select id="effort"></select>
+      </div>
       <div id="composerBar">
         <select id="accountPick" aria-label="Hesap ve sağlayıcı"></select>
         <select id="models" aria-label="Model seç"></select>
@@ -624,7 +634,7 @@
   </dialog>
   <main>
     <div id="welcome">
-      <div class="brandMark">⌘</div>
+      <img src="mobile/icon.svg" width="76" alt="" />
       <h1>GpCode</h1>
       <p id="loginStatus" role="status">
         Sohbetlerine ve modellerine erişmek için ChatGPT hesabını bağla.

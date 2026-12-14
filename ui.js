@@ -99,9 +99,7 @@ setInterval(() => state && draw(), 30000);
 const drafts = new Map();
 function draftKey() {
   const s = state?.sessions[current?.id];
-  return current?.folder
-    ? JSON.stringify([current.folder, s?.index])
-    : JSON.stringify([current?.id, s?.status, s?.index]);
+  return JSON.stringify([current?.folder || "", s?.index]);
 }
 function summary(s) {
   if (s?.provider) return s.provider + " API";
@@ -164,6 +162,50 @@ function display() {
     );
   }
   $("#account").textContent = s.status;
+  const effort = $("#effort"),
+    descriptor = s.models.find((m) => m.id === s.model);
+  const levels = descriptor?.efforts || [];
+  const labels = {
+    none: "Kapalı",
+    minimal: "En düşük",
+    low: "Düşük",
+    medium: "Orta",
+    high: "Yüksek",
+    xhigh: "Çok yüksek",
+    max: "Maksimum",
+  };
+  const choices = levels.map(
+    (l) => new Option(Object.hasOwn(labels, l) ? labels[l] : l, l),
+  );
+  if (!levels.includes(descriptor?.defaultEffort))
+    choices.unshift(
+      new Option(levels.length ? "Otomatik" : "Model varsayılanı", ""),
+    );
+  const signatureLevels = JSON.stringify([levels, descriptor?.defaultEffort]);
+  if (effort.dataset.levels !== signatureLevels) {
+    effort.replaceChildren(...choices);
+    effort.dataset.levels = signatureLevels;
+  }
+  const saved = s.efforts?.[s.model];
+  effort.value = levels.includes(saved)
+    ? saved
+    : levels.includes(descriptor?.defaultEffort)
+      ? descriptor.defaultEffort
+      : "";
+  effort.disabled = s.busy || !levels.length;
+  $("#compact").disabled =
+    s.busy ||
+    !s.model ||
+    !!s.queue?.length ||
+    s.messages
+      .slice(
+        Math.max(
+          0,
+          s.messages.findLastIndex((m) => m.summary),
+        ),
+      )
+      .filter((m) => m.text && !m.activity && !m.error).length < 2;
+  $("#compact").textContent = s.compacting ? "Özetleniyor…" : "Sıkıştır";
   const models = $("#models");
   const options = s.models.length
     ? s.models.map((m) => [m.label, m.id])
@@ -218,17 +260,29 @@ function display() {
   log.dataset.empty = current.folder
     ? "Bu projede ne yapmak istiyorsun?"
     : "Bir proje aç veya sohbet başlat";
-  log.replaceChildren(
-    ...s.messages.map((m) => {
-      const el = document.createElement("article");
-      el.textContent = m.text;
-      if (m.user) el.className = "mine";
-      else if (m.activity) el.className = "activity";
-      else if (m.error) el.className = "answerError";
-      else el.dataset.author = m.provider || "ChatGPT";
-      return el;
-    }),
-  );
+  const previous = log.querySelector("details")?.open;
+  const cut = s.messages.findLastIndex((m) => m.summary);
+  const nodes = s.messages.map((m) => {
+    const el = document.createElement("article");
+    el.textContent = m.text;
+    if (m.summary) {
+      el.className = "summary";
+      el.dataset.author = "Sohbet özeti";
+    } else if (m.user) el.className = "mine";
+    else if (m.activity) el.className = "activity";
+    else if (m.error) el.className = "answerError";
+    else el.dataset.author = m.provider || "ChatGPT";
+    return el;
+  });
+  if (cut > 0) {
+    const archive = document.createElement("details"),
+      label = document.createElement("summary");
+    label.textContent = "Önceki mesajları göster (" + cut + ")";
+    archive.open = !!previous;
+    archive.append(label, ...nodes.splice(0, cut));
+    nodes.unshift(archive);
+  }
+  log.replaceChildren(...nodes);
   log.scrollTop = log.scrollHeight;
 }
 gp.codex((id, s) => {
@@ -261,12 +315,29 @@ $("#mode").onclick = () => action("mode");
 $("#login").onclick = () => startLogin(false);
 $("#cancelLogin").onclick = () => action("cx-cancel-login");
 $("#refresh").onclick = () => action("cx-refresh");
+$("#effort").onchange = (e) =>
+  action("cx-effort", { effort: e.target.value || null });
+async function compress() {
+  if (
+    !confirm(
+      "Önceki mesajların metni seçili modele özetletilecek. Bu işlem kota kullanır. Eski mesajların yerel kopyası korunur. Devam edilsin mi?",
+    )
+  )
+    return false;
+  return action("cx-compact");
+}
+$("#compact").onclick = compress;
 $("#models").onchange = (e) => action("cx-model", { model: e.target.value });
 $("#send").onclick = async () => {
   const text = $("#prompt").value,
     id = current.id,
     key = draftKey();
-  if (text.trim() && (await action("cx-send", { text, image: attachment }))) {
+  if (
+    text.trim() &&
+    (await (text.trim() === "/compact"
+      ? compress()
+      : action("cx-send", { text, image: attachment })))
+  ) {
     if (draftKey() === key) setImage(null);
     if (draftKey() === key && $("#prompt").value === text)
       $("#prompt").value = "";

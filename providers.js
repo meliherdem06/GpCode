@@ -56,7 +56,11 @@ function adapter(type, key, request = fetch) {
             (!anthropic && !id.startsWith("gemini-"))
           )
             continue;
-          result.push({ id, label: m.display_name || m.displayName || id });
+          result.push({
+            id,
+            efforts: require("./reasoning").apiEfforts(anthropic, m, id),
+            label: m.display_name || m.displayName || id,
+          });
         }
         cursor = anthropic
           ? page.has_more && page.last_id
@@ -69,7 +73,7 @@ function adapter(type, key, request = fetch) {
       if (!result.length) throw Error(name + " için sohbet modeli bulunamadı.");
       return result;
     },
-    async reply(model, messages, image, signal) {
+    async reply(model, messages, image, signal, effort) {
       const history = context(messages);
       const match = image?.match(
         /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/,
@@ -81,15 +85,18 @@ function adapter(type, key, request = fetch) {
           content: [{ type: "text", text: m.text }],
         }));
         if (match)
-          input
-            .at(-1)
-            .content.push({
-              type: "image",
-              source: { type: "base64", media_type: match[1], data: match[2] },
-            });
+          input.at(-1).content.push({
+            type: "image",
+            source: { type: "base64", media_type: match[1], data: match[2] },
+          });
         const r = await call(
           "messages",
-          { model, max_tokens: 8192, messages: input },
+          {
+            model,
+            max_tokens: 8192,
+            messages: input,
+            ...(effort ? { output_config: { effort } } : {}),
+          },
           signal,
         );
         text = r.content
@@ -107,7 +114,16 @@ function adapter(type, key, request = fetch) {
             .parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
         const r = await call(
           "models/" + encodeURIComponent(model) + ":generateContent",
-          { contents },
+          {
+            contents,
+            ...(effort
+              ? {
+                  generationConfig: {
+                    thinkingConfig: { thinkingLevel: effort.toUpperCase() },
+                  },
+                }
+              : {}),
+          },
           signal,
         );
         text = r.candidates?.[0]?.content?.parts
@@ -155,6 +171,7 @@ async function send(c, text, image) {
       messages,
       image,
       AbortSignal.any([controller.signal, AbortSignal.timeout(180000)]),
+      require("./reasoning").current(c.state),
     );
     if (!c.dead)
       messages.push({ text: answer, model, provider: c.provider.name });

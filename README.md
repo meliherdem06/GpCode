@@ -6,9 +6,13 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 [Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
 
-## Atölye · 0.7.0 kaynak sürümü
+## Atölye · 0.8.0 kaynak sürümü
 
-Sol sütunda dosyalar ve sohbetler, ortada sekmeli editör ve terminal, sağda sohbet bulunur. Bir proje açtıktan sonra mesajın altındaki hesap ve model menülerinden geçiş yapabilirsiniz. Farklı hesaba geçildiğinde önceki mesaj metinlerini göndermek için ilk istekte onay sorulur. Yeni sohbet boş başlar. Araç çıktıları ve eski görseller aktarılmaz. Yeni sağlayıcının bağlam sınırları geçerlidir.
+Sol sütunda dosyalar ve sohbetler, ortada sekmeli editör ve terminal, sağda sohbet bulunur. Mesajın altındaki hesap ve model menülerinden geçiş yapabilirsiniz. Farklı hesaba geçildiğinde önceki mesaj metinlerini göndermek için ilk istekte onay sorulur. Yeni sohbet boş başlar. Araç çıktıları ve eski görseller aktarılmaz. Yeni sağlayıcının bağlam sınırları geçerlidir.
+
+**Ortak sohbetler** klasör seçmeden de çalışır. Her klasörün kendi geçmişi vardır. **Akıl yürütme** menüsü seçili modelin desteklediği seviyeleri gösterir. Seçim hesap, çalışma alanı ve model için kaydedilir.
+
+**Sıkıştır** veya `/compact` ile seçili modele önceki konuşmanın metnini özetletebilirsiniz. Bu işlem kota kullanır ve ücretli olabilir. Önceki mesajlar yerel arşivde kalır. Sonraki isteklere özet ve yeni mesajlar eklenir. Özet bazı ayrıntıları atlayabilir.
 
 **Claude / Gemini** düğmesiyle kendi Anthropic veya Gemini API anahtarınızı ekleyin. Anahtar Electron safeStorage ile şifrelenir. Desteklenen modeller sağlayıcıdan alınır. API ücreti abonelikten ayrı olabilir. Sohbet, görsel ve **Mesaja ekle** ile açık dosya metni desteklenir. Bu bağlantılarda otomatik dosya düzenleme, komut çalıştırma, ajanlar ve kota yüzdesi sunulmaz. Bunlar için ChatGPT ile Codex kullanın.
 
@@ -61,7 +65,7 @@ gpcode
 
 Bir proje seçildiğinde sohbetler hesaptan bağımsız olarak proje klasörüne göre tutulur. Hesap ve model değiştirirken sohbet, editör, taslak ve terminal aynı kalır. Çalışan yanıtı veya sıradaki görevleri önce tamamlayın. Oturum ve araç izinleri hesaplar arasında taşınmaz.
 
-Proje sohbetleri uygulama verileri altındaki `projects/project-*/chats.json` dosyalarında düz metin olarak saklanır. Hesap silmek ortak geçmişi silmez. Önceki sürümdeki ilk açık hesabın geçmişi proje ilk kez açıldığında içe alınır. Diğer hesapların önceki arşivleri kendi dizinlerinde kalır. Proje seçilmezse sohbetler hesaba özeldir.
+Proje sohbetleri uygulama verileri altındaki `projects/project-*/chats.json` dosyalarında düz metin olarak saklanır. Hesap silmek ortak geçmişi silmez. Önceki sürümdeki ilk açık hesabın geçmişi proje ilk kez açıldığında içe alınır. Diğer hesapların önceki arşivleri kendi dizinlerinde kalır. Klasör seçmeden açılan sohbetler ayrı bir ortak alanda saklanır.
 
 ## Telefon ve uzaktan erişim
 
@@ -87,7 +91,6 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 
 **Hesaplar ve kotalar** ile profil ve model listesini görebilirsiniz. Model seçildiğinde, o modeli sunan ve meşgul olmayan profillerin bildirilmiş kota pencereleri karşılaştırılır. Her hesabın en düşük kalan yüzdesi puan olarak kullanılır. Altı dakikadan eski, süre aşımına uğramış, sıfır veya eksik kota öneriye girmez. Hesap düzeyindeki bu tahmin modele özel kullanım garantisi vermez. Otomatik hesap değişimi yapılmaz.
 
-Proje seçilmeden **Sohbeti kopyala ve geç** onaydan sonra görünen metinleri hedef hesaptaki yeni bir Codex oturumuna aktarır. Kaynak kayıt korunur. Hedef hesabın kendi proje klasörü kullanılır. Görseller, cihaz izinleri, araç çıktıları ve dosya sistemi aktarılmaz. Eski sürümlerde araç kaydı olarak işaretlenmeyen metinler taşınabilir. Gizli bilgileri başka bir hesaba taşımadan önce sohbeti gözden geçirin. ChatGPT web oturumlarının geçmişine erişilmez.
 
 ### Görevler
 

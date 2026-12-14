@@ -436,7 +436,7 @@ async function command(event, op, data) {
       return;
     }
     if (op === "work") {
-      if (data.kind === "term" && project) {
+      if (data.kind === "term" && project?.folder) {
         const dir = path.join(project.dir, "shell");
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         return workspace.work(win, { ...p, id: p.folder }, dir, data);
@@ -505,12 +505,21 @@ async function command(event, op, data) {
       throw Error("Proje geçmişi hazır değil.");
     if (
       c.provider &&
-      !["cx-refresh", "cx-thread", "cx-model", "cx-send", "cx-stop"].includes(
-        op,
-      )
+      ![
+        "cx-refresh",
+        "cx-thread",
+        "cx-model",
+        "cx-compact",
+        "cx-effort",
+        "cx-send",
+        "cx-stop",
+      ].includes(op)
     )
       throw Error("Bu işlem Codex gerektiriyor.");
-    if (c.provider && op === "cx-stop") {
+    if (op === "cx-effort")
+      return require("./reasoning").select(c, data.effort);
+    if (op === "cx-compact") return require("./compact").compact(c);
+    if ((c.provider || c.state.compacting) && op === "cx-stop") {
       c.controller?.abort();
       return;
     }
@@ -629,7 +638,7 @@ async function command(event, op, data) {
     active = profiles[0]?.id;
     if (!active) {
       workspace.close();
-      project = null;
+      project = new Project(app.getPath("userData"), undefined);
     }
     if (active) select(active);
     else render();
@@ -646,9 +655,14 @@ app.whenReady().then(() => {
   const initial = profiles.find((p) => p.id === last) || profiles[0];
   active = initial?.id;
   const folder = initial?.folder;
-  if (folder) project = new Project(app.getPath("userData"), folder);
+  project = new Project(app.getPath("userData"), folder);
   profiles = profiles.map((x) => ({ ...x, folder }));
+  app.setName?.("GpCode");
+  if (process.platform === "darwin")
+    app.dock?.setIcon(path.join(__dirname, "mobile/gpcode.png"));
   win = new BrowserWindow({
+    title: "GpCode",
+    icon: path.join(__dirname, "mobile/gpcode.png"),
     width: 1380,
     height: 850,
     minWidth: 1000,

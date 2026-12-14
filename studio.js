@@ -117,14 +117,6 @@ function overview() {
             move(false),
           ),
         );
-        if (
-          !current.folder &&
-          !p.provider &&
-          p.id !== current.id &&
-          !sessionState().busy &&
-          sessionState().messages.length
-        )
-          row.append(button("Sohbeti kopyala ve geç", () => move(true)));
       }
       return row;
     }),
