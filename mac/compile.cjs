@@ -50,6 +50,10 @@ if (process.platform === "darwin") {
         "Contents",
       );
       require("./tools.cjs")(arch, path.join(contents, "Resources/codex"));
+      require("./device-hub.cjs")(
+        path.join(contents, "Resources/app/device-hub"),
+        arch,
+      );
       compile(arch, path.join(contents, "Helpers/GpDictate"));
       for (const key of [
         "NSMicrophoneUsageDescription",

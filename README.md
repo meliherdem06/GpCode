@@ -6,7 +6,7 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 [Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
 
-## Atölye · 0.8.1 kaynak sürümü
+## Atölye · 0.8.2 kaynak sürümü
 
 Yanıtlar ChatGPT, Claude ve Gemini’de geldikçe görünür. Beklerken **Düşünülüyor…** yazar. Codex işlem bilgisi gönderdiğinde komut, dosya veya araç durumu gösterilir. Geçmişi okumak için yukarı kaydırınca sohbet yerinde kalır.
 
@@ -45,7 +45,8 @@ Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-se
 
 ### Cihaz gereksinimleri
 
-- iOS için Xcode ve kurulu bir Simulator runtime gerekir. Başlatma, kapatma, ekran önizlemesi ve açık/koyu tema desteklenir. idb kurulu değilse dokunma işlemleri için Apple Simulator penceresini kullanın.
+- **Cihaz** panelinde bir iPhone seçin. Kapalı cihaz otomatik başlar. İlk cihaz zaten seçiliyse **Başlat** düğmesine tıklayın. Açık cihazı yeniden göstermek için **Simulator’ı aç** düğmesini kullanın. Önizleme kendiliğinden gelir. Xcode ve bir iOS runtime gerekir. Kurulum için Xcode → Settings → Components bölümünü kullanın.
+- iOS başlatma, önizleme bağlantısı ve kapatma için [T3 Code](https://github.com/pingdotgg/t3code/blob/6de65bc95a3fbf3c2d0cb762ab6ea70e74bb3e6d/apps/server/src/device/DeviceHubOperations.ts) akışı ve Expo Device Hub 0.26.1 kullanılır. GpCode istekleri yerel bir yardımcı işlemde çalıştırır. Expo’nun yerel görüntü modülü ARM64 içindir. Intel Mac’te ve bu modül çalışmadığında ekran görüntüsünü Xcode sağlar. idb kurulu değilse dokunma işlemleri için Apple Simulator penceresini kullanın.
 - Android için Android Studio'da bir AVD oluşturun. SDK Platform-Tools ve Android Emulator kurun. Varsayılan konum `~/Library/Android/sdk`. Alternatif olarak ANDROID_HOME veya ANDROID_SDK_ROOT ayarlayın. Önizlemede tıklama, sürükleme, geri, ana ekran ve son uygulamalar desteklenir.
 
 ### Terminalden kullanım

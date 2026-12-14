@@ -197,49 +197,82 @@ for (const b of document.querySelectorAll("[data-git]"))
   b.onclick = () => git(b.dataset.git);
 const shot = $("#shot"),
   selector = $("#devices");
+function deviceButtons(busy = false) {
+  const d = devices[selector.selectedIndex];
+  selector.disabled = busy;
+  $("[data-device=list]").disabled = busy;
+  $("[data-device=shutdown]").disabled = busy || !d?.on || !!d.physical;
+  const launch = $("[data-device=boot]");
+  launch.disabled = busy || !d || (d.kind !== "ios" && d.on);
+  launch.textContent = d?.kind === "ios" && d.on ? "Simulator’ı aç" : "Başlat";
+  $("#capture").disabled = $("#arm").disabled = busy || !d?.on;
+}
 function preview() {
   const v = ++version;
   clearTimeout(timer);
   const index = selector.selectedIndex,
     d = devices[index];
-  $("[data-device=shutdown]").disabled = !!d?.physical;
+  deviceButtons();
   shot.hidden = true;
   $("#android").hidden = !d?.on || d.kind !== "android";
   $("#ios").hidden = !d?.on || d.kind !== "ios";
   if (!d?.on) return;
+  let failures = 0;
   async function frame() {
     if (v !== version) return;
     try {
       const src = await work("device", "screen", { index });
       if (v !== version) return;
+      failures = 0;
       shot.src = src;
       shot.hidden = false;
       timer = setTimeout(frame, 900);
     } catch (e) {
-      if (v === version) error(e);
+      if (v !== version) return;
+      if (d.kind === "ios" && ++failures < 10) timer = setTimeout(frame, 1000);
+      else error(e);
     }
   }
   frame();
 }
 async function device(op, extra = {}) {
-  const v = version;
+  const lifecycle = ["list", "boot", "shutdown"].includes(op);
+  const v = lifecycle ? ++version : version;
+  const index = selector.selectedIndex,
+    prev = devices[index];
   $("#problem").textContent = "";
+  if (lifecycle) {
+    clearTimeout(timer);
+    deviceButtons(true);
+    $("#warnings").textContent =
+      op === "boot"
+        ? "Cihaz başlatılıyor ve ekran hazırlanıyor…"
+        : op === "shutdown"
+          ? "Cihaz kapatılıyor…"
+          : "Cihazlar aranıyor…";
+  }
   try {
-    const index = selector.selectedIndex;
     if (op !== "list") {
-      await work("device", op, { index, ...extra });
-      if (!["boot", "shutdown"].includes(op) || v !== version) return;
-      $("#warnings").textContent = "Cihaz hazır olduğunda Yenile’ye bas.";
+      const info = await work("device", op, { index, ...extra });
+      if (!lifecycle || v !== version) return;
+      if (op === "boot" && prev?.kind === "ios") {
+        prev.on = true;
+        selector.options[index].text = "● " + prev.label;
+        $("#warnings").textContent = info?.warning || "";
+        preview();
+        return;
+      }
     }
     const result = await work("device", "list");
     if (v !== version) return;
-    const prev = devices[index];
     devices = result.devices;
     selector.replaceChildren(
       ...devices.map((d, i) => new Option((d.on ? "● " : "○ ") + d.label, i)),
     );
     const selected = devices.findIndex(
-      (d) => d.kind === prev?.kind && d.label === prev.label,
+      (d) =>
+        d.kind === prev?.kind &&
+        (d.kind === "ios" ? d.id === prev.id : d.label === prev.label),
     );
     if (selected >= 0) selector.selectedIndex = selected;
     $("#warnings").textContent =
@@ -247,10 +280,27 @@ async function device(op, extra = {}) {
       (!devices.length ? "Xcode veya Android Studio’da cihaz oluştur." : "");
     preview();
   } catch (e) {
-    if (v === version) error(e);
+    if (v !== version) return;
+    if (lifecycle) {
+      $("#warnings").textContent = "";
+      deviceButtons();
+      if (prev?.on) preview();
+    }
+    error(
+      new Error(
+        e.message.replace(
+          /^Error invoking remote method 'command': (Error: )?/,
+          "",
+        ),
+      ),
+    );
   }
 }
-selector.onchange = preview;
+selector.onchange = () => {
+  const d = devices[selector.selectedIndex];
+  preview();
+  if (d?.kind === "ios" && !d.on) device("boot");
+};
 for (const b of document.querySelectorAll("[data-device]"))
   b.onclick = () => device(b.dataset.device);
 let start;

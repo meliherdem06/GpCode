@@ -23,12 +23,16 @@ async function run(file, args, opts = {}) {
     })
   ).stdout;
 }
+const iosHost = require("./ios").simulator(run);
 async function discover(exec = run) {
+  iosHost.refresh();
   const devices = [],
     warnings = [];
   try {
     const { devices: groups } = JSON.parse(
-      await exec("xcrun", ["simctl", "list", "devices", "available", "-j"]),
+      exec === run
+        ? await iosHost.sim(["list", "devices", "available", "-j"])
+        : await exec("xcrun", ["simctl", "list", "devices", "available", "-j"]),
     );
     for (const [runtime, list] of Object.entries(groups))
       if (runtime.includes("iOS"))
@@ -40,8 +44,16 @@ async function discover(exec = run) {
               d.name + " · " + runtime.split("iOS-").pop().replaceAll("-", "."),
             on: d.state === "Booted",
           });
-  } catch {
-    warnings.push("Xcode Simulator bulunamadı");
+    if (!devices.length)
+      warnings.push(
+        "Xcode → Settings → Components bölümünden iOS runtime indir ve bir Simulator oluştur.",
+      );
+  } catch (e) {
+    warnings.push(
+      e.message.startsWith("Xcode bulunamadı")
+        ? e.message
+        : "Xcode Simulator listesi okunamadı. Xcode’u açıp ilk kurulumu tamamla.",
+    );
   }
   const running = new Set();
   try {
@@ -81,18 +93,8 @@ async function control(d, op, data) {
   const ios = d.kind === "ios",
     id = d.id;
   if (op === "boot") {
+    if (ios) return iosHost.control(d, op);
     if (d.on) return;
-    if (ios) {
-      await run("xcrun", ["simctl", "boot", id]);
-      await run("open", [
-        "-a",
-        "Simulator",
-        "--args",
-        "-CurrentDeviceUDID",
-        id,
-      ]);
-      return;
-    }
     const child = spawn(emulator, ["-avd", id], {
       detached: true,
       stdio: "ignore",
@@ -105,18 +107,13 @@ async function control(d, op, data) {
   const android = (...args) => run(adb, ["-s", id, ...args]);
   if (d.physical && op === "shutdown")
     throw Error("Fiziksel cihaz kapatılamaz");
-  if (op === "shutdown")
-    return ios
-      ? run("xcrun", ["simctl", "shutdown", id])
-      : android("emu", "kill");
+  if (ios && ["shutdown", "screen", "dark", "light"].includes(op))
+    return iosHost.control(d, op);
+  if (op === "shutdown") return android("emu", "kill");
   if (op === "screen") {
-    const buf = await run(
-      ios ? "xcrun" : adb,
-      ios
-        ? ["simctl", "io", id, "screenshot", "--type=png", "-"]
-        : ["-s", id, "exec-out", "screencap", "-p"],
-      { encoding: "buffer" },
-    );
+    const buf = await run(adb, ["-s", id, "exec-out", "screencap", "-p"], {
+      encoding: "buffer",
+    });
     if (buf.toString("ascii", 1, 4) !== "PNG") throw Error("Görüntü alınamadı");
     return "data:image/png;base64," + buf.toString("base64");
   }
@@ -130,8 +127,6 @@ async function control(d, op, data) {
   }
   if (ios && op === "home")
     return run("idb", ["ui", "button", "HOME", "--udid", id]);
-  if (ios && ["dark", "light"].includes(op))
-    return run("xcrun", ["simctl", "ui", id, "appearance", op]);
   if (!ios) {
     if (["home", "back", "recents"].includes(op))
       return android(

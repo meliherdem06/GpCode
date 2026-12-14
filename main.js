@@ -180,6 +180,7 @@ function connect(id) {
   return c;
 }
 app.on("before-quit", () => {
+  require("./ios-hub").close();
   disconnect();
   workspace.close();
   for (const c of clients.values()) c.fail("Kapatılıyor");
