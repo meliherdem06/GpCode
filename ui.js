@@ -61,6 +61,13 @@ function draw() {
 }
 gp.listen((s) => {
   if (current) drafts.set(draftKey(), $("#prompt").value);
+  if (
+    recording &&
+    (!s.mode ||
+      current?.id !== s.active ||
+      current?.folder !== s.profiles.find((x) => x.id === s.active)?.folder)
+  )
+    cancelVoice();
   resetPanel(s);
   state = s;
   current = s.profiles.find((p) => p.id === s.active);
@@ -162,6 +169,7 @@ gp.codex((id, s) => {
   if (current?.id === id) drafts.set(before, $("#prompt").value);
   state.sessions[id] = s;
   if (current?.id === id && before !== draftKey()) {
+    if (recording) cancelVoice();
     setImage(null);
     $("#prompt").value = drafts.get(draftKey()) || "";
   }

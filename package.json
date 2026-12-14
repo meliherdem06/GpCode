@@ -1,16 +1,21 @@
 {
   "name": "gpcode",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test *.test.js",
-    "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop --no-asar --ignore='^/node_modules/node-pty/(build|prebuilds/win32)' --ignore='^/[^/]+[.]test[.]js$' --ignore='^/node_modules/ace-builds/(src|src-min|src-noconflict)/'",
+    "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop --no-asar --ignore='^/node_modules/node-pty/(build|prebuilds/win32)' --ignore='^/[^/]+[.]test[.]js$' --ignore='^/node_modules/ace-builds/(src|src-min|src-noconflict)/' --ignore='^/(\\.native|mac)(/|$)|^/\\.env|\\.(p12|p8|pem|key|provisionprofile)$' --ignore='^/\\.(github|npmrc|netrc|ssh)(/|$)'",
     "postinstall": "node prepare-pty.js",
-    "premac": "node prepare-pty.js"
+    "premac": "node prepare-pty.js",
+    "prestart": "node mac/compile.cjs --dev",
+    "postmac": "node mac/compile.cjs",
+    "release:mac": "node mac/release.cjs",
+    "publish:mac": "node mac/release.cjs --publish"
   },
   "devDependencies": {
+    "@electron/osx-sign": "^2.7.2",
     "@electron/packager": "^20.3.1",
     "electron": "^45.7.0"
   },

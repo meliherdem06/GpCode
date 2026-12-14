@@ -1,0 +1,75 @@
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs"),
+  path = require("node:path");
+const root = path.resolve(__dirname, "..");
+function compile(arch, out) {
+  const cpu = { arm64: "arm64", x64: "x86_64" }[arch];
+  if (!cpu) throw Error("Desteklenmeyen mimari");
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  execFileSync(
+    "xcrun",
+    [
+      "swiftc",
+      "-swift-version",
+      "5",
+      "-O",
+      "-target",
+      cpu + "-apple-macosx12.0",
+      "-Xlinker",
+      "-sectcreate",
+      "-Xlinker",
+      "__TEXT",
+      "-Xlinker",
+      "__info_plist",
+      "-Xlinker",
+      path.join(__dirname, "voice.plist"),
+      path.join(__dirname, "Dictation.swift"),
+      "-o",
+      out,
+    ],
+    { stdio: "inherit" },
+  );
+}
+if (process.platform === "darwin") {
+  if (process.argv.includes("--dev")) {
+    try {
+      compile(process.arch, path.join(root, ".native/GpDictate"));
+    } catch {
+      console.warn("Swift derlenemedi. Sistem diktesi kullanılacak.");
+    }
+  } else
+    for (const arch of ["arm64", "x64"]) {
+      const contents = path.join(
+        root,
+        "dist",
+        "GpCode-darwin-" + arch,
+        "GpCode.app",
+        "Contents",
+      );
+      compile(arch, path.join(contents, "Helpers/GpDictate"));
+      for (const key of [
+        "NSMicrophoneUsageDescription",
+        "NSSpeechRecognitionUsageDescription",
+      ]) {
+        const value = execFileSync(
+          "plutil",
+          [
+            "-extract",
+            key,
+            "raw",
+            "-o",
+            "-",
+            path.join(__dirname, "voice.plist"),
+          ],
+          { encoding: "utf8" },
+        ).trim();
+        execFileSync("plutil", [
+          "-replace",
+          key,
+          "-string",
+          value,
+          path.join(contents, "Info.plist"),
+        ]);
+      }
+    }
+}

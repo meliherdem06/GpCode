@@ -174,7 +174,11 @@ class Client {
   async start() {
     await this.rpc("initialize", {
       capabilities: { experimentalApi: true },
-      clientInfo: { name: "gpcode", title: "GpCode", version: "0.5.0" },
+      clientInfo: {
+        name: "gpcode",
+        title: "GpCode",
+        version: require("./package.json").version,
+      },
     });
     this.write({ method: "initialized" });
     await this.refresh();

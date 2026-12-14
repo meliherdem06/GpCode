@@ -175,3 +175,18 @@ summary {
 #panel:has(#web:not([hidden])) {
   overflow: hidden;
 }
+#listening:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+#speechText {
+  flex: 1;
+  max-height: 84px;
+  overflow: auto;
+}
+#listening button {
+  width: auto;
+}

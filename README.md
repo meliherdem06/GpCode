@@ -96,8 +96,16 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 - **Satırları incele** ile Git takibindeki normal UTF-8 dosyalarda çalışma kopyasını Git indeksine göre inceleyin. Satır değiştirmek için silinen ve eklenen satırları birlikte seçin. **Seçimi hazırla** yalnızca seçilen değişiklikleri indekse ekler. **Seçimi geri al** onayla seçili değişiklikleri çalışma kopyasından kaldırır. Dosya boyutu sınırı 512 KB. Git paneli son 100 commit ve dal karşılaştırmasını destekler.
 - Terminalde **Böl** ikinci bir kabuk açar. Web panelinde HTTP veya HTTPS adresi açabilir, sayfada arayabilir, DevTools kullanabilir ve önizleme görüntüsünü mesaja ekleyebilirsiniz. Tarayıcı profilleri hesaplar arasında ayrılır.
 - Cihaz panelinde ADB ile yetkilendirilmiş fiziksel Android cihazlar onaydan sonra görüntülenebilir. Yalnızca kendi test cihazlarınızı kullanın. iOS dokunma ve kaydırma için idb ile doğru ekran ölçeği gerekir.
-- **Dikte** macOS sistem diktesini çağırır. Sistem Ayarları → Klavye → Dikte açık olmalıdır. Desteklenmeyen sürümlerde mesaj alanında sistem dikte kısayolunu kullanın. Metin taslağa yazılır. Görünüm menüsünden üç tema ve yazı boyutu seçebilirsiniz.
+- **Dikte** ve güncelleme ayarları sol kenar çubuğundadır. Görünüm menüsünden üç tema ve yazı boyutu seçebilirsiniz.
 
-### Sürüm güncellemeleri
+## GpCode 0.6 · Sesli dikte
 
-Uygulama açılışta ve altı saatte bir GitHub Releases üzerindeki son kararlı sürümü denetler. Menüden elle denetim de yapılabilir. Otomatik indirme ve yeniden başlatarak kurulum Electron autoUpdater üzerinden imzalı macOS paketleri ve update.electronjs.org ile uyumlu GitHub Releases ZIP dosyaları gerektirir. Bu depoda varsayılan `npm run mac` çıktısı imzasızdır. Kaynaktan çalışan veya imzasız paket kullananlar güncellemeyi elle kurmalıdır.
+Mac’te Xcode ile derlenen sürüm, Apple Speech ve AVFoundation kullanır. **Görünüm, dikte ve güncelleme** menüsünde varsayılan dil Türkçedir. Codex sohbetinde **Dikte** düğmesine basın. İlk kullanımda Mikrofon ve Konuşma Tanıma izinlerini verin. Canlı metni kontrol edip **Durdur** ile taslağa ekleyin. Esc veya **İptal** ile vazgeçebilirsiniz. Kayıt 55 saniyeyle sınırlıdır. Profil veya sohbet değişince kayıt iptal edilir.
+
+Varsayılan ayar yalnızca cihaz üzerinde tanımaya izin verir. Dil ve macOS sürümüne bağlı olarak cihazda tanıma bulunmayabilir. İsterseniz ayarlardan Apple sunucularının kullanılmasına izin verebilirsiniz. Bu izin her açılışta kapalı başlar. GpCode ses dosyası kaydetmez. Dikte metni siz göndermeden GPT’ye iletilmez. Swift yardımcısı bulunmayan geliştirme paketlerinde macOS sistem diktesi kullanılır. Bu durumda Apple’ın sistem dikte ayarları geçerlidir.
+
+## İmzalama ve otomatik güncellemeler
+
+[Mac’te imzalama ve ilk yayını hazırlama](mac/README.md) kılavuzunu takip edin. İlk imzalı sürümü GitHub Releases’tan indirip Uygulamalar klasörüne taşıyın. Daha önceki imzasız sürümler otomatik geçiş yapamaz.
+
+GpCode açılışta ve altı saatte bir GitHub Releases üzerinden yeni kararlı sürüm arar. Elle denetim de yapılabilir. İmzalı uygulama, Mac’in mimarisine uygun Squirrel.Mac JSON akışını ve ZIP paketini kullanır. İndirme tamamlandığında yeniden başlatmayı erteleyebilirsiniz. Açık görevleri bitirip düzenlemeleri kaydedin. **Yeniden başlat ve güncelle** düğmesiyle kurulumu tamamlayın.

@@ -297,7 +297,21 @@
       modeli ve limit bilgilerini sen güncellersin.
     </p>
     <details>
-      <summary>Görünüm ve güncelleme</summary>
+      <summary>Görünüm, dikte ve güncelleme</summary>
+      <label
+        >Dikte dili<select id="language">
+          <option value="tr-TR">Türkçe</option>
+          <option value="en-US">English</option>
+          <option value="de-DE">Deutsch</option>
+          <option value="fr-FR">Français</option>
+          <option value="es-ES">Español</option>
+          <option value="it-IT">Italiano</option>
+        </select></label
+      >
+      <label
+        ><input id="appleSpeech" type="checkbox" style="width: auto" />
+        Gerekirse Apple sunucularına ses gönderimine izin ver</label
+      >
       <select id="theme">
         <option value="night">Gece</option>
         <option value="day">Gündüz</option>
@@ -306,8 +320,10 @@
       <label
         >Metin boyutu<input id="size" type="range" min="12" max="20" value="14"
       /></label>
-      <small id="release">GpCode 0.5.0</small
+      <small id="release">GpCode 0.6.0</small
       ><button id="check">Güncelleme denetle</button
+      ><button id="install" class="primary" hidden>
+        Yeniden başlat ve güncelle</button
       ><button id="releases">GitHub sürümleri ↗</button>
     </details>
   </aside>
@@ -348,6 +364,10 @@
         id="upload"
         accept="image/png,image/jpeg,image/webp"
       /><button hidden id="discard">Görseli kaldır ×</button>
+    </div>
+    <div id="listening" hidden>
+      <small id="speechText" role="status"></small
+      ><button id="cancelVoice">İptal</button>
     </div>
     <textarea id="prompt" placeholder="Mesaj yaz…   ⌘ Enter"></textarea>
     <button id="send" class="primary">Gönder</button>

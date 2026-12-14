@@ -25,7 +25,13 @@ $("#theme").value = localStorage.getItem("theme") || "night";
 $("#size").value = localStorage.getItem("size") || 14;
 $("#theme").onchange = $("#size").oninput = applyTheme;
 applyTheme();
-gp.upgrade((msg) => ($("#release").textContent = msg));
+gp.upgrade(({ msg, ready }) => {
+  $("#release").textContent = msg;
+  $("#install").hidden = !ready;
+  $("#check").disabled = ready;
+  if (ready) $("#release").closest("details").open = true;
+});
+$("#install").onclick = () => gp.send("updates", { op: "install" });
 $("#check").onclick = () => gp.send("updates", { op: "check" });
 $("#releases").onclick = () => gp.send("updates", { op: "releases" });
 function overview() {
@@ -212,12 +218,71 @@ $("#queue").onclick = async () => {
   )
     $("#prompt").value = "";
 };
+let recording = null;
+$("#language").value = localStorage.getItem("dictationLocale") || "tr-TR";
+$("#language").onchange = (e) =>
+  localStorage.setItem("dictationLocale", e.target.value);
+function resetVoice(text = "") {
+  recording = null;
+  $("#voice").textContent = "Dikte";
+  $("#voice").disabled = false;
+  $("#speechText").textContent = text;
+  $("#listening").hidden = !text;
+  $("#cancelVoice").textContent = text ? "Kapat" : "İptal";
+}
+function cancelVoice() {
+  if (recording) gp.send("dictate", { op: "cancel", id: recording.id });
+  resetVoice();
+}
+$("#cancelVoice").onclick = cancelVoice;
+gp.dictation?.(({ token, event, text }) => {
+  if (token !== recording?.token) return;
+  if (!state.mode || recording.key !== draftKey()) return cancelVoice();
+  if (event === "error") return resetVoice(text);
+  if (event === "final") {
+    const input = $("#prompt");
+    input.value += (input.value && !/\s$/.test(input.value) ? " " : "") + text;
+    resetVoice();
+    input.focus();
+    return;
+  }
+  $("#speechText").textContent = text || "Dinleniyor…";
+});
 $("#voice").onclick = async () => {
+  const id = current.id;
   $("#prompt").focus();
-  await gp.send("dictate", { id: current.id });
-  $("#prompt").placeholder =
-    "macOS Dikte · Başlamazsa klavyedeki mikrofon tuşuna bas";
+  if (recording) {
+    $("#voice").disabled = true;
+    $("#speechText").textContent = "Metin hazırlanıyor…";
+    return gp
+      .send("dictate", { id, op: "stop", token: recording.token })
+      .catch(() => cancelVoice());
+  }
+  const token = crypto.randomUUID();
+  recording = { id, key: draftKey(), token };
+  $("#listening").hidden = false;
+  $("#speechText").textContent = "Mikrofon hazırlanıyor…";
+  $("#cancelVoice").textContent = "İptal";
+  $("#voice").textContent = "Durdur";
+  try {
+    const result = await gp.send("dictate", {
+      id,
+      op: "start",
+      token,
+      language: $("#language").value,
+      network: $("#appleSpeech").checked,
+    });
+    if (token === recording?.token && result !== "native")
+      resetVoice(
+        "Sistem diktesi seçildi. Gerekirse macOS dikte kısayolunu kullanın.",
+      );
+  } catch {
+    if (token === recording?.token) resetVoice("Dikte başlatılamadı.");
+  }
 };
+document.addEventListener("keydown", (e) => {
+  if (recording && e.key === "Escape") cancelVoice();
+});
 function browserAction(op) {
   if (!current) return;
   const { x, y, width, height } = $("#viewport").getBoundingClientRect();

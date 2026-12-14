@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.gpcode.desktop.dictation</string>
+<key>CFBundleName</key><string>GpCode Dikte</string>
+<key>NSMicrophoneUsageDescription</key><string>GpCode sesinizi mesaj taslağına dönüştürmek için mikrofonu kullanır.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>GpCode konuşmanızı metne dönüştürür. Apple sunucularını yalnızca siz izin verirseniz kullanır.</string>
+</dict></plist>

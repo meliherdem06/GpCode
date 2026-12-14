@@ -16,7 +16,7 @@ let win,
   active;
 const { Client } = require("./codex");
 const workspace = require("./workspace");
-let browser, upgrade;
+let browser, upgrade, voice;
 const tasks = require("./tasks"),
   review = require("./review");
 const clients = new Map();
@@ -153,6 +153,7 @@ function warm(p) {
 function select(id) {
   if (!views.has(id)) return;
   if (active !== id || !mode) {
+    voice?.({ op: "cancel" });
     disconnect();
     clients.get(active)?.setDevice(null);
   }
@@ -173,6 +174,7 @@ async function command(event, op, data) {
     event.senderFrame !== win.webContents.mainFrame
   )
     return;
+  if (op === "dictate" && data.op === "cancel") return voice(data);
   if (op === "updates") return upgrade(data.op);
   const p = profiles.find((x) => x.id === data?.id);
   if (op === "mode" && p) {
@@ -181,10 +183,7 @@ async function command(event, op, data) {
   }
   if (p && mode && active === p.id) {
     if (op === "browser") return browser(data.op, data);
-    if (op === "dictate") {
-      Menu.sendActionToFirstResponder("startDictation:");
-      return;
-    }
+    if (op === "dictate") return voice(data);
     if (op === "loadAccounts") {
       for (const profile of profiles) connect(profile.id);
       render();
@@ -455,7 +454,8 @@ app.whenReady().then(() => {
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   browser = require("./desktop").preview(win);
-  upgrade = require("./desktop").updates(win);
+  upgrade = require("./updates").updates(win);
+  voice = require("./voice").setup(win);
   ipcMain.handle("command", command);
   win.on("resize", layout);
   win.on("closed", () => app.quit());
