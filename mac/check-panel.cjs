@@ -4,7 +4,7 @@ const path = require("node:path"),
   fs = require("node:fs"),
   os = require("node:os");
 const resources = path.resolve(process.argv[2]);
-const { start, simulatorFrame, isAppleProject } = require(
+const { start, simulatorFrame, isAppleProject, recoverSimulator } = require(
   path.join(resources, "app/workbench.js"),
 );
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp-panel-"));
@@ -33,10 +33,15 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
       .addCookies([{ name, value, url, httpOnly: true, sameSite: "Strict" }]);
     await page.exposeFunction("checkProject", (cwd) => isAppleProject(cwd));
     await page.exposeFunction("simulatorFrame", simulatorFrame);
+    await page.exposeFunction("recoverSimulator", async (id) => {
+      console.log("Waiting for CoreSimulator after a failed connection");
+      return recoverSimulator(id);
+    });
     await page.addInitScript(() => {
       window.gpWorkspace = {
         isAppleProject: window.checkProject,
         simulatorFrame: window.simulatorFrame,
+        recoverSimulator: window.recoverSimulator,
       };
     });
     await page.goto(engine.origin);
@@ -58,7 +63,7 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
             );
           }),
         null,
-        { timeout: 240000 },
+        { timeout: 310000 },
       );
       console.log(
         "Portrait device stream in right panel",
@@ -77,7 +82,7 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
     });
   } catch (error) {
     if (page)
-      console.error((await page.locator("body").innerText()).slice(-750));
+      console.error((await page.locator("body").innerText()).slice(0, 1400));
     throw error;
   } finally {
     await browser?.close();

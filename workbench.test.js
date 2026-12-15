@@ -84,3 +84,14 @@ test("frame capture rejects device names, aliases and additional arguments", asy
     assert.equal(await simulatorFrame(id), null);
   }
 });
+test("recovery waits only for the selected local Simulator UUID", async () => {
+  const { recoverSimulator } = require("./workbench");
+  const called = [],
+    run = async (...args) => called.push(args);
+  const id = "F62E3582-60F2-4CDD-B916-6FC9169E4069";
+  assert.equal(await recoverSimulator("booted", run), false);
+  assert.equal(await recoverSimulator(id, run), true);
+  assert.deepEqual(called, [
+    ["/usr/bin/xcrun", ["simctl", "bootstatus", id, "-b"], { timeout: 180000 }],
+  ]);
+});

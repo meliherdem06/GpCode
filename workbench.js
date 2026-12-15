@@ -246,12 +246,24 @@ async function isAppleProject(cwd) {
   return false;
 }
 // Use only local CoreSimulator UUIDs. No device names, paths or extra flags.
+function validSimulator(id) {
+  return (
+    typeof id === "string" &&
+    /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
+  );
+}
+async function recoverSimulator(
+  id,
+  run = require("node:util").promisify(require("node:child_process").execFile),
+) {
+  if (!validSimulator(id)) return false;
+  await run("/usr/bin/xcrun", ["simctl", "bootstatus", id, "-b"], {
+    timeout: 180000,
+  });
+  return true;
+}
 async function simulatorFrame(id) {
-  if (
-    typeof id !== "string" ||
-    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
-  )
-    return null;
+  if (!validSimulator(id)) return null;
   const { stdout } = await require("node:util").promisify(
     require("node:child_process").execFile,
   )("/usr/bin/xcrun", ["simctl", "io", id, "screenshot", "--type=jpeg", "-"], {
@@ -323,6 +335,24 @@ async function launch(opts) {
   });
   win.on("closed", () => app.quit());
   const web = win.webContents;
+  let recovering = false;
+  ipcMain.handle("gp:recover-sim", async (event, id) => {
+    if (
+      recovering ||
+      !engine ||
+      event.sender !== web ||
+      event.senderFrame !== web.mainFrame ||
+      new URL(event.senderFrame.url).origin !== engine.origin ||
+      !win.isVisible()
+    )
+      return false;
+    recovering = true;
+    try {
+      return await recoverSimulator(id);
+    } finally {
+      recovering = false;
+    }
+  });
   let capturing = false;
   ipcMain.handle("gp:sim-frame", async (event, id) => {
     if (
@@ -402,4 +432,11 @@ async function launch(opts) {
     else app.quit();
   }
 }
-module.exports = { start, prepare, launch, simulatorFrame, isAppleProject };
+module.exports = {
+  start,
+  prepare,
+  launch,
+  simulatorFrame,
+  isAppleProject,
+  recoverSimulator,
+};

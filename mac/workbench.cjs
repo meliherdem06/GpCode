@@ -174,12 +174,32 @@ function patchClient(client) {
  Z.useEffect(()=>{
  if(!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||C||w||!gpSelect.current)return;
  const key=b+":"+e.surface.id;
- if(gpAttempt.current===key||a.sessions.some(x=>x.threadId===r)||a.bootingDevices?.some(x=>x.threadId===r))return;
+ if(gpAttempt.current?.key===key||a.sessions.some(x=>x.threadId===r)||a.bootingDevices?.some(x=>x.threadId===r))return;
  const ios=a.devices.filter(d=>d.platform==="ios"&&!d.physical&&d.supported!==false&&a.hosts.some(h=>h.id===d.hostId&&h.kind==="local"));
  const phone=ios.find(d=>d.booted&&/iphone/i.test(d.name))||ios.find(d=>d.booted)||ios.find(d=>/iphone/i.test(d.name))||ios[0];
  if(!phone)return;
- gpAttempt.current=key;void gpSelect.current(Tt(phone));
+ gpAttempt.current={key,phone,tries:0};void gpSelect.current(Tt(phone));
  },[a,b,r,e.visible,e.surface,o,q,C,w]);
+ const gpKey=b+":"+e.surface.id;
+ const gpCanRetry=e.visible&&o&&!q&&a.onboardingCompleted&&!e.surface.target&&!C&&!!w&&!a.sessions.some(x=>x.threadId===r);
+ const gpDevices=Z.useRef(null);gpDevices.current=a.devices;
+ Z.useEffect(()=>{
+ const last=gpAttempt.current;
+ if(!gpCanRetry||last?.key!==gpKey||last.tries>=2)return;
+ let closed=false;
+ const timer=setTimeout(async()=>{
+   const phone=last.phone;
+   if(closed||!gpDevices.current.some(x=>Tt(x)===Tt(phone)&&!x.physical))return;
+   if(last.tries===0&&phone.hostId==="local"){
+     try{await window.gpWorkspace?.recoverSimulator?.(phone.id)}catch{}
+   }
+   if(closed||gpAttempt.current!==last)return;
+   last.tries++;
+   await gpList.current({environmentId:n,input:{}}).catch(()=>{});
+   if(!closed&&gpAttempt.current===last)void gpSelect.current(Tt(phone));
+ },last.tries?10000:3000);
+ return ()=>{closed=true;clearTimeout(timer)};
+ },[gpCanRetry,gpKey,n,w]);
  `,
         )
         .replace(ready, "let O=E,M;gpSelect.current=O;t[62]");
