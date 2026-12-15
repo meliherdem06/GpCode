@@ -100,3 +100,27 @@
   font-size: 0.8125rem;
   text-decoration: underline;
 }
+
+#gpcode-update-status:not(:empty) {
+  margin-block: 0.65rem;
+}
+
+#gpcode-update-status > div {
+  background: var(--muted) !important;
+  color: var(--foreground) !important;
+}
+
+#gpcode-update-status progress,
+#gpcode-update progress {
+  border: none;
+  border-radius: 1rem;
+  overflow: hidden;
+}
+
+:is(#gpcode-update-status, #gpcode-update) progress::-webkit-progress-bar {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+:is(#gpcode-update-status, #gpcode-update) progress::-webkit-progress-value {
+  background: #538bff;
+}

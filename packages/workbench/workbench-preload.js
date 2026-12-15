@@ -15,45 +15,117 @@ if (process.isMainFrame)
         }),
   });
 
-// The sandboxed preload owns the button. The page never receives an IPC event
-// or installer URL. Installation still requires the native confirmation dialog.
+// Render in both surfaces. The settings dialog covers the sidebar, and can
+// mount or unmount while a download is already in progress.
 if (process.isMainFrame) {
   let latest;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.id = "gpcode-update";
-  button.style.cssText =
-    "width:100%;padding:8px 10px;text-align:left;border-radius:8px;background:var(--sidebar-accent,#2545ae);color:var(--sidebar-foreground,white);font:inherit;font-size:13px;cursor:pointer;overflow-wrap:anywhere";
-  button.setAttribute("aria-live", "polite");
-  button.onclick = () =>
-    ipcRenderer.invoke("gp:check-for-updates").catch(() => {});
+  const sidebar = createNotice(true);
+  const about = createNotice(false);
   const observer = new MutationObserver(render);
+
+  function createNotice(action) {
+    const root = document.createElement(action ? "button" : "div");
+    if (action) {
+      root.type = "button";
+      root.id = "gpcode-update";
+      root.onclick = () =>
+        ipcRenderer.invoke("gp:check-for-updates").catch(() => {});
+    }
+    root.style.cssText =
+      "display:grid;gap:6px;width:100%;min-width:0;text-align:left;padding:10px 12px;border-radius:9px;background:var(--sidebar-accent,#2545ae);color:var(--sidebar-foreground,white);font:inherit;font-size:13px;overflow-wrap:anywhere";
+    const label = document.createElement("span");
+    label.setAttribute("role", "status");
+    const progress = document.createElement("progress");
+    progress.max = 100;
+    progress.style.cssText = "width:100%;height:8px;accent-color:#538bff";
+    root.append(label, progress);
+    return { root, label, progress };
+  }
   function render() {
     if (!latest) return;
-    const footer = document.querySelector('[data-sidebar="footer"]');
-    if (!footer) return;
-    const { next, ready, failed, msg, percent } = latest;
+    const {
+      current,
+      next,
+      ready,
+      failed,
+      msg,
+      phase,
+      percent,
+      transferred,
+      total,
+    } = latest;
     const tr = document.documentElement.lang.startsWith("tr");
-    const action = failed
-      ? tr
+    const check = document.getElementById("gpcode-check-update");
+    if (check) {
+      const caption = failed
         ? "Tekrar dene"
-        : "Retry"
-      : ready
+        : ready
+          ? "Yeniden başlat ve kur"
+          : phase === "available"
+            ? "İndir ve kur"
+            : phase === "installing"
+              ? "Kuruluyor…"
+              : phase === "checking"
+                ? "Denetleniyor…"
+                : "Güncellemeleri denetle";
+      if (check.textContent !== caption) check.textContent = caption;
+      check.disabled = ["checking", "installing"].includes(phase);
+    }
+    const downloading = phase === "downloading";
+    const active =
+      downloading || phase === "installing" || phase === "checking";
+    const version = next
+      ? "GpCode " + (current ? current + " → " : "") + next + " · "
+      : "";
+    const mb = (n) =>
+      (n / 1e6).toLocaleString(tr ? "tr" : "en", { maximumFractionDigits: 1 });
+    const amount = total
+      ? " · " + mb(transferred) + " / " + mb(total) + " MB"
+      : "";
+    const text =
+      version +
+      (ready
         ? tr
           ? "Yükle"
           : "Install"
-        : (tr ? "İndiriliyor" : "Downloading") +
-          (Number.isFinite(percent) ? " " + percent + "%" : "…");
-    const label = (tr ? "1 yeni güncelleme" : "1 new update") + " · " + action;
-    if (button.textContent !== label) button.textContent = label;
-    button.title = "GpCode " + next + " · " + msg;
-    if (button.parentElement !== footer) footer.prepend(button);
+        : failed
+          ? msg + (tr ? " · Tekrar dene" : " · Retry")
+          : downloading && !tr
+            ? "Downloading" + (percent == null ? "…" : " " + percent + "%")
+            : msg) +
+      amount;
+    for (const [notice, parent] of [
+      [
+        sidebar,
+        (next || failed || active) &&
+          (document.querySelector('[data-sidebar="footer"]') ||
+            document.querySelector('[data-sidebar="sidebar"]')),
+      ],
+      [about, document.getElementById("gpcode-update-status")],
+    ]) {
+      const { root, label, progress } = notice;
+      if (!parent) {
+        if (root.isConnected) root.remove();
+        continue;
+      }
+      if (label.textContent !== text) label.textContent = text;
+      progress.hidden = !active;
+      progress.setAttribute(
+        "aria-label",
+        tr ? "Güncelleme ilerlemesi" : "Update progress",
+      );
+      if (downloading && Number.isFinite(percent)) progress.value = percent;
+      else progress.removeAttribute("value");
+      if (root.parentElement !== parent) parent.prepend(root);
+    }
+    sidebar.root.disabled = phase === "installing";
+    sidebar.root.title = msg;
   }
   ipcRenderer.on("upgrade", (_, event) => {
-    latest = event.next ? event : null;
-    if (!latest) {
+    latest = event;
+    if (!event.next && !event.failed && !event.phase) {
       observer.disconnect();
-      button.remove();
+      render();
       return;
     }
     observer.observe(document, {

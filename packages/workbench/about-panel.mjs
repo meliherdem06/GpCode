@@ -82,6 +82,7 @@ function component() {
               "button",
               {
                 type: "button",
+                id: "gpcode-check-update",
                 onClick: () =>
                   window.gpWorkspace.checkForUpdates().catch(() => {}),
               },
@@ -89,6 +90,7 @@ function component() {
             ),
           external("Sürüm notları", links.releases),
         ),
+        h("div", { id: "gpcode-update-status" }),
         row(
           "mobile-app",
           "Mobil erişim",

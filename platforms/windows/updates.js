@@ -20,15 +20,17 @@ function updates(
   const {
     status,
     failureMessage,
+    progressInfo,
   } = require("../../apps/desktop/update-status");
-  const publish = status(win);
+  const publish = status(win, app.getVersion?.());
   let pending,
     failed = false;
   let manual = false,
     ready = false,
     busy = false,
     dialogOpen = false;
-  const show = (msg, percent) => publish(msg, ready, pending, failed, percent);
+  const show = (msg, phase, progress) =>
+    publish(msg, ready, pending, failed, phase, progress);
   const finish = (msg) => {
     busy = false;
     show(msg);
@@ -48,7 +50,12 @@ function updates(
         defaultId: 0,
         cancelId: 0,
       });
-      if (response === 1) updater.quitAndInstall(false, true);
+      if (response === 1) {
+        ready = false;
+        busy = true;
+        show("Kurulum başlatılıyor…", "installing");
+        updater.quitAndInstall(false, true);
+      }
     } finally {
       dialogOpen = false;
     }
@@ -68,14 +75,23 @@ function updates(
   });
   updater.on("update-available", (info) => {
     pending = info.version;
-    show("İndiriliyor · " + pending);
+    show("İndiriliyor · " + pending, "downloading");
   });
-  updater.on("download-progress", ({ percent }) =>
-    show("İndiriliyor · %" + Math.round(percent), Math.round(percent)),
-  );
+  updater.on("download-progress", (event) => {
+    const progress = progressInfo(event);
+    show(
+      progress.percent == null
+        ? "İndiriliyor…"
+        : "İndiriliyor · %" + progress.percent,
+      "downloading",
+      progress,
+    );
+  });
   updater.on("update-downloaded", () => {
+    const prompt = manual;
     ready = true;
     finish("Kuruluma hazır");
+    if (prompt) install().catch(failure);
   });
   const failure = (error) => {
     if (failed) return;
@@ -90,7 +106,7 @@ function updates(
       return show("Otomatik güncelleme kurulu Windows sürümünde çalışır.");
     failed = false;
     busy = true;
-    show("Güncelleme aranıyor…");
+    show("Güncelleme aranıyor…", "checking");
     try {
       const result = await updater.checkForUpdates();
       await result?.downloadPromise;
@@ -104,13 +120,7 @@ function updates(
   return (op) => {
     if (op === "releases") return shell.openExternal(releases);
     if (op === "install" || ready) return install();
-    if (op === "menu") {
-      if (busy)
-        return dialog.showMessageBox(win, {
-          message: "Güncelleme denetimi veya indirme devam ediyor.",
-        });
-      manual = true;
-    }
+    if (op === "menu") manual = true;
     return check();
   };
 }

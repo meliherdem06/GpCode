@@ -30,17 +30,27 @@ applyTheme();
 const updateNotice = button("", () => gp.send("updates", { op: "menu" }));
 updateNotice.hidden = true;
 $("#release").closest("details").before(updateNotice);
-gp.upgrade(({ msg, ready, next, failed }) => {
-  updateNotice.hidden = !next;
-  updateNotice.textContent = "1 yeni güncelleme · " + (ready ? "Yükle" : failed ? "Tekrar dene" : msg);
+const downloadBar = document.createElement("progress");
+downloadBar.max = 100;
+downloadBar.setAttribute("aria-label", "Güncelleme ilerlemesi");
+downloadBar.style.cssText = "width:100%;display:none";
+updateNotice.after(downloadBar);
+gp.upgrade(({ msg, ready, next, failed, phase, percent, transferred, total }) => {
+  const active = ["checking","downloading","installing"].includes(phase);
+  downloadBar.style.display = active ? "block" : "none";
+  if (Number.isFinite(percent)) downloadBar.value = percent;
+  else downloadBar.removeAttribute("value");
+  if (total) msg += " · " + (transferred / 1e6).toFixed(1) + " / " + (total / 1e6).toFixed(1) + " MB";
+  updateNotice.hidden = !next && !failed && !active;
+  updateNotice.textContent = (next ? "GpCode " + next + " · " : "") + (ready ? "Yükle" : msg);
   updateNotice.title = msg;
   $("#release").textContent = msg;
   $("#install").hidden = !ready;
-  $("#check").disabled = ready;
+  $("#check").disabled = ready || phase === "installing";
 
 });
 $("#install").onclick = () => gp.send("updates", { op: "install" });
-$("#check").onclick = () => gp.send("updates", { op: "check" });
+$("#check").onclick = () => gp.send("updates", { op: "menu" });
 $("#releases").onclick = () => gp.send("updates", { op: "releases" });
 $("#about").onclick = () => gp.send("about").catch(error);
 function overview() {

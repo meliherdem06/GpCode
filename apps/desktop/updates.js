@@ -1,4 +1,9 @@
-const { status, failureMessage } = require("./update-status");
+const {
+  status,
+  failureMessage,
+  progressInfo,
+  installReceipt,
+} = require("./update-status");
 const repo = "meliherdem06/GpCode";
 const releases = "https://github.com/" + repo + "/releases";
 function names(arch, version) {
@@ -52,12 +57,28 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
     ready = false,
     busy = false;
   let manual = false;
-  const publish = status(win);
+  const publish = status(win, version);
+  const native = differential ? api.autoUpdater : null;
+  const receipt = native && app.getPath ? installReceipt(app, arch) : null;
+  let authorized = false,
+    stagingTimer,
+    stageComplete;
+  function stageUnavailable() {
+    fail(Error("staging unavailable"));
+  }
+  function clearStage() {
+    clearTimeout(stagingTimer);
+    if (stageComplete) {
+      native.removeListener("update-downloaded", stageComplete);
+      native.removeListener("update-not-available", stageUnavailable);
+    }
+    stageComplete = undefined;
+  }
   let pending,
     failed = false,
     downloading = false;
-  const report = (msg, percent) =>
-    publish(msg, ready, pending, failed, percent);
+  const report = (msg, phase, progress) =>
+    publish(msg, ready, pending, failed, phase, progress);
   const finish = (msg) => {
     checking = false;
     report(msg);
@@ -65,56 +86,109 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
       dialog.showMessageBox(win, { message: msg }).catch(() => {});
     manual = false;
   };
+  async function confirmInstall(downloaded) {
+    const { response } = await dialog.showMessageBox(win, {
+      message: "GpCode " + version + " → " + pending,
+      detail:
+        (downloaded
+          ? "Paket indirildi."
+          : "İndirme bitince güncelleme otomatik kurulacak.") +
+        " GpCode yeniden başlatılacak ve çalışan görevler duracak. Önce dosyalarınızı kaydedin.",
+      buttons: [
+        "Daha sonra",
+        downloaded ? "Yeniden başlat ve güncelle" : "İndir ve kur",
+      ],
+      cancelId: 0,
+      defaultId: 0,
+    });
+    return response === 1;
+  }
   const restart = async () => {
     if (!ready || busy || win.isDestroyed()) return;
     busy = true;
     try {
-      const { response } = await dialog.showMessageBox(win, {
-        message: "Güncelleme indirildi. Şimdi kurulsun mu?",
-        detail:
-          "Yeniden başlatma açık terminalleri ve çalışan görevleri durdurur. Önce dosya ve taslaklarınızı kaydedin.",
-        buttons: ["Daha sonra", "Yeniden başlat ve güncelle"],
-        cancelId: 0,
-        defaultId: 0,
-      });
-      if (response === 1) {
-        manual = true;
-        autoUpdater.quitAndInstall();
-      }
+      if (!authorized && !(await confirmInstall(true))) return;
+      if (!ready || win.isDestroyed()) return;
+      manual = true;
+      ready = false;
+      report("Kurulum paketi doğrulanıyor…", "installing");
+      if (!native) return autoUpdater.quitAndInstall();
+      // MacUpdater's event only means its local ZIP server is listening.
+      // Squirrel must finish verifying and staging the signed application.
+      stageComplete = () => {
+        clearStage();
+        try {
+          receipt?.write(pending);
+          report(
+            "Güncelleme kuruluyor. GpCode yeniden başlatılıyor…",
+            "installing",
+          );
+          native.quitAndInstall();
+        } catch (error) {
+          fail(error);
+        }
+      };
+      native.once("update-downloaded", stageComplete);
+      native.once("update-not-available", stageUnavailable);
+      stagingTimer = setTimeout(
+        () => fail(Error("staging timeout")),
+        5 * 60000,
+      );
+      stagingTimer.unref?.();
+      native.checkForUpdates();
     } finally {
-      busy = false;
+      authorized = false;
+      if (ready) busy = false;
     }
   };
   const fail = (err) => {
     if (failed) return;
-    ready = false;
+    clearStage();
+    if (busy) {
+      try {
+        receipt?.clear();
+      } catch {}
+    }
+    authorized = busy = ready = false;
     failed = true;
     finish(failureMessage(err));
   };
   autoUpdater.on("error", (err) => {
     // downloadUpdate rejects as well. Let the caller handle a full retry.
-    if (!downloading) fail(err);
+    if (!downloading || stageComplete) fail(err);
   });
-  autoUpdater.on("update-available", () => report("Güncelleme indiriliyor…"));
-  autoUpdater.on("download-progress", ({ percent }) => {
-    const progress = Math.round(percent);
-    report("İndiriliyor · %" + progress, progress);
+  autoUpdater.on("update-available", () =>
+    report("Güncelleme bulundu", "available"),
+  );
+  autoUpdater.on("download-progress", (event) => {
+    const progress = progressInfo(event);
+    report(
+      progress.percent == null
+        ? "İndiriliyor…"
+        : "İndiriliyor · %" + progress.percent,
+      "downloading",
+      progress,
+    );
   });
   autoUpdater.on("update-not-available", () => {
-    pending = undefined;
-    finish("Güncel · " + version);
+    if (!differential) finish("Güncelleme paketi kullanılamıyor.");
   });
-  autoUpdater.on("update-downloaded", () => {
+  autoUpdater.on("update-downloaded", (event) => {
+    if (!pending || failed || stageComplete || ready || !checking) return;
+    if (event?.version && event.version !== pending)
+      return fail(Error("Unexpected update"));
+    const shouldInstall = !busy && (authorized || manual);
     ready = true;
-    failed = false;
-    finish("Güncelleme kuruluma hazır");
+    finish("Paket indirildi");
+    if (shouldInstall) restart().catch(fail);
   });
   async function check() {
     if (ready) return;
-    if (checking) return;
+    if (checking || busy) return;
     checking = true;
     failed = false;
-    report("Sürüm denetleniyor…");
+    pending = undefined;
+    report("Sürüm denetleniyor…", "checking");
     try {
       // Read a small, architecture-specific release asset. GitHub's anonymous
       // REST limit can be exhausted by other users behind the same address.
@@ -170,10 +244,7 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
           useMultipleRangeRequest: false,
         });
         const result = await autoUpdater.checkForUpdates();
-        if (!result?.isUpdateAvailable) {
-          pending = undefined;
-          return finish("Güncel · " + version);
-        }
+        if (!result?.isUpdateAvailable) throw Error("Update feed mismatch");
         if (
           result.updateInfo.version !== next ||
           result.updateInfo.files?.length !== 1 ||
@@ -181,6 +252,15 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
           result.updateInfo.files[0].sha512 !== data.sha512
         )
           throw Error("Unexpected update");
+        if (manual) {
+          authorized = await confirmInstall(false);
+          if (!authorized || win.isDestroyed()) {
+            manual = false;
+            checking = false;
+            return report("Güncelleme mevcut", "available");
+          }
+        }
+        report("İndiriliyor…", "downloading");
         downloading = true;
         try {
           // Avoid rebuilding the installed app into a local ZIP at startup.
@@ -189,9 +269,14 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
           try {
             await autoUpdater.downloadUpdate();
           } catch (error) {
-            if (/signature|code.?sign|ENOSPC|EACCES|EPERM/i.test(String(error)))
+            if (
+              failed ||
+              /signature|code.?sign|sha512|checksum|digest|ENOSPC|EACCES|EPERM/i.test(
+                String(error),
+              )
+            )
               throw error;
-            report("Tam paket indiriliyor…");
+            report("Tam paket indiriliyor…", "downloading");
             autoUpdater.disableDifferentialDownload = true;
             await autoUpdater.downloadUpdate();
           }
@@ -209,20 +294,41 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
       fail(err);
     }
   }
-  win.webContents.once("did-finish-load", () => check().catch(() => {}));
+  win.webContents.once("did-finish-load", async () => {
+    try {
+      const result = receipt?.read();
+      if (result) await dialog.showMessageBox(win, { message: result });
+    } catch (error) {
+      console.warn("Güncelleme sonucu okunamadı", error.message);
+    }
+    if (!win.isDestroyed()) check().catch(fail);
+  });
   const timer = setInterval(() => {
     if (!ready) check().catch(() => {});
   }, 6 * 3600000);
-  win.once("closed", () => clearInterval(timer));
+  win.once("closed", () => {
+    clearInterval(timer);
+    clearStage();
+  });
   return (op) => {
     if (op === "releases") return shell.openExternal(releases);
+    if (busy) return;
     if (op === "install" || ready) return restart().catch(fail);
     if (op === "menu") {
-      if (checking)
-        return dialog.showMessageBox(win, {
-          message: "Güncelleme denetimi veya indirme devam ediyor.",
-        });
       manual = true;
+      if (checking && downloading && !authorized) {
+        // A background download may finish while the dialog is open.
+        busy = true;
+        return confirmInstall(false)
+          .then((approved) => {
+            busy = false;
+            manual = false;
+            if (failed || !approved || win.isDestroyed()) return;
+            authorized = true;
+            if (ready) return restart();
+          })
+          .catch(fail);
+      }
     }
     return check();
   };

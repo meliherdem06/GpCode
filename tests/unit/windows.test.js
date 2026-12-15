@@ -111,3 +111,37 @@ test("installer provides native tools with no system Node, Git or Codex", () => 
   assert.equal(nsis.oneClick, true);
   assert.ok(!nsis.allowToChangeInstallationDirectory);
 });
+
+test("manual Windows update reports real byte counts and offers installation immediately", async (t) => {
+  const win = Object.assign(new EventEmitter(), {
+    webContents: new EventEmitter(),
+    isDestroyed: () => false,
+  });
+  t.after(() => win.emit("closed"));
+  const sent = [];
+  win.webContents.send = (_, event) => sent.push(event);
+  let installs = 0;
+  const updater = Object.assign(new EventEmitter(), {
+    async checkForUpdates() {
+      this.emit("update-available", { version: "1.1.4" });
+      this.emit("download-progress", { transferred: 7, total: 20 });
+      this.emit("update-downloaded");
+    },
+    quitAndInstall() {
+      installs++;
+    },
+  });
+  const check = updates(
+    win,
+    {
+      app: { getVersion: () => "1.1.3", isPackaged: true },
+      dialog: { showMessageBox: async () => ({ response: 1 }) },
+    },
+    updater,
+    false,
+  );
+  await check("menu");
+  assert.equal(sent.find((e) => e.total).percent, 35);
+  assert.equal(installs, 1);
+  assert.equal(sent.at(-1).phase, "installing");
+});
