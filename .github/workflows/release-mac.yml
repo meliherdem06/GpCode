@@ -50,7 +50,7 @@ jobs:
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
         run: |
           set -euo pipefail
-          : "${CERTIFICATE:?Run bash mac/setup-release.sh on your signing Mac first}"
+          : "${CERTIFICATE:?Run bash platforms/macos/setup-release.sh on your signing Mac first}"
           : "${CERT_PASSWORD:?}" "${APPLE_ID:?}" "${APPLE_TEAM_ID:?}" "${APPLE_APP_PASSWORD:?}"
           keychain="$RUNNER_TEMP/gpcode.keychain-db"
           cert="$RUNNER_TEMP/gpcode.p12"

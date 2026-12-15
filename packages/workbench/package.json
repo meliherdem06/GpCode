@@ -1,0 +1,5 @@
+{
+  "name": "@gpcode/workbench",
+  "private": true,
+  "main": "workbench.js"
+}

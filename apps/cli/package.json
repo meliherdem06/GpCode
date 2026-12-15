@@ -1,0 +1,5 @@
+{
+  "name": "@gpcode/cli",
+  "private": true,
+  "main": "cli.js"
+}

@@ -1,0 +1,52 @@
+name: Windows x64
+on:
+  push:
+    branches: [main, monorepo]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run test:unit
+      - run: npm run test:integration
+        if: "!cancelled()"
+        timeout-minutes: 5
+      - run: npm run win
+        id: build
+        if: "!cancelled()"
+      - name: Check packaged server, session and tools
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        run: node platforms/windows/check.cjs
+      - name: Install and launch GpCode
+        run: |
+          $exe = Get-Item dist/windows/GpCode-Windows-*-x64.exe
+          $setup = Start-Process $exe.FullName -PassThru
+          if (!$setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Installation failed' }
+          for ($i=0; $i -lt 60; $i++) {
+            Start-Sleep 1
+            $app = Get-Process GpCode -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'GpCode' -and $_.Path -like "$env:LOCALAPPDATA\Programs\*" } | Select-Object -First 1
+            if ($app -and (Get-Process t3 -ErrorAction SilentlyContinue)) { break }
+          }
+          if (!$app -or !(Get-Process t3 -ErrorAction SilentlyContinue)) { throw 'Installed workspace did not launch' }
+          Stop-Process -Id $app.Id
+          if (!(Test-Path dist/windows/latest.yml)) { throw 'Missing feed' }
+          Get-FileHash $exe.FullName
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GpCode-Windows-x64
+          path: |
+            dist/windows/*.exe
+            dist/windows/*.blockmap
+            dist/windows/latest.yml
+          compression-level: 0
+          if-no-files-found: error

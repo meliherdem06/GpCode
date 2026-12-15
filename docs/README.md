@@ -130,7 +130,7 @@ Varsayılan ayar yalnızca cihaz üzerinde tanımaya izin verir. Dil ve macOS s�
 
 ## İmzalama ve otomatik güncellemeler
 
-[Mac’te imzalama ve ilk yayını hazırlama](../mac/README.md) kılavuzunu takip edin. İlk imzalı sürümü GitHub Releases’tan indirip Uygulamalar klasörüne taşıyın. Daha önceki imzasız sürümler otomatik geçiş yapamaz.
+[Mac’te imzalama ve ilk yayını hazırlama](../platforms/macos/README.md) kılavuzunu takip edin. İlk imzalı sürümü GitHub Releases’tan indirip Uygulamalar klasörüne taşıyın. Daha önceki imzasız sürümler otomatik geçiş yapamaz.
 
 GpCode açılışta ve altı saatte bir GitHub Releases üzerinden yeni kararlı sürüm arar. Elle denetim de yapılabilir. 1.0.0 ve sonrasında kurulu uygulamadan yerel bir ZIP önbelleği oluşturulur. Güncelleyici değişen blokları indirmeyi dener. Bunun için ek disk alanı gerekir. Parçalı indirme başarısız olursa tam ZIP indirilir. İlk kurulum ve 0.9.0’dan geçiş tam paketi gerektirir. İndirme tamamlandığında yeniden başlatmayı erteleyebilirsiniz. Açık görevleri bitirip düzenlemeleri kaydedin. **Yeniden başlat ve güncelle** düğmesiyle kurulumu tamamlayın.
 

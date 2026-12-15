@@ -1,7 +1,7 @@
 name: macOS build
 on:
   push:
-    branches: [main]
+    branches: [main, monorepo]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,7 +31,7 @@ jobs:
             test -x "$contents/MacOS/GpCode"
             test "$(plutil -extract CFBundleName raw -o - "$contents/Info.plist")" = GpCode
             icon=$(plutil -extract CFBundleIconFile raw -o - "$contents/Info.plist")
-            cmp mac/GpCode.icns "$contents/Resources/$icon"
+            cmp platforms/macos/GpCode.icns "$contents/Resources/$icon"
             test -x "$contents/Helpers/GpDictate"
             cpu="$arch"
             if [ "$cpu" = "x64" ]; then cpu=x86_64; fi
@@ -47,13 +47,13 @@ jobs:
         run: |
           arch=$(node -p process.arch)
           export PATH="$PWD/dist/GpCode-darwin-$arch/GpCode.app/Contents/Resources/codex/bin:$PATH"
-          node mac/check-login.cjs
+          node platforms/macos/check-login.cjs
       - name: Sign and verify both Mac bundles with a temporary ad hoc signature
-        run: node mac/check-sign.cjs
+        run: node platforms/macos/check-sign.cjs
       - name: Mount compressed installer and verify drag-to-Applications layout
-        run: node mac/dmg.cjs dist/GpCode-darwin-arm64/GpCode.app
+        run: node platforms/macos/dmg.cjs dist/GpCode-darwin-arm64/GpCode.app
       - name: Check signed Apple Silicon workspace and device runtimes
-        run: node mac/check-workbench.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
+        run: node platforms/macos/check-workbench.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
       - name: Wait for Xcode to finish preparing the runtime
         timeout-minutes: 6
         run: |
@@ -61,10 +61,10 @@ jobs:
           time xcrun simctl list runtimes
       - name: Boot, preview, reopen and shut down an iPhone Simulator
         timeout-minutes: 12
-        run: node mac/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"
+        run: node platforms/macos/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"
       - name: Check automatic iPhone stream in the right panel of an Xcode project
         timeout-minutes: 7
-        run: node mac/check-panel.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
+        run: node platforms/macos/check-panel.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
       - uses: actions/upload-artifact@v4
         with:
           name: GpCode-Simulator

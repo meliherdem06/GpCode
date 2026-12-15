@@ -1,0 +1,5 @@
+{
+  "name": "@gpcode/desktop",
+  "private": true,
+  "main": "main.js"
+}

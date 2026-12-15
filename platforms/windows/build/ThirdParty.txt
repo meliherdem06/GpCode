@@ -1,0 +1,9 @@
+OpenAI Codex 0.177.4 (Apache-2.0)
+https://github.com/openai/codex/tree/rust-v0.177.4
+MinGit 2.56.1.2 for Windows (Git GPL-2.0 and bundled components)
+https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2
+Corresponding package sources and build scripts:
+https://github.com/git-for-windows/MSYS2-packages
+https://github.com/git-for-windows/MINGW-packages
+https://github.com/git-for-windows/build-extra
+https://sources.archlinux.org/

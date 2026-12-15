@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://github.com/meliherdem06/GpCode/releases/latest">
-    <img src="./mobile/gpcode.png" width="96" height="96" alt="GpCode logo" />
+    <img src="./apps/desktop/mobile/gpcode.png" width="96" height="96" alt="GpCode logo" />
   </a>
 </p>
 
@@ -80,7 +80,7 @@ GpCode is free and open source. You use your own provider accounts. Each provide
 ## Documentation
 
 - [Türkçe kullanım kılavuzu](./docs/README.md)
-- [Build, sign and publish for macOS](./mac/README.md)
+- [Build, sign and publish for macOS](./platforms/macos/README.md)
 - [Windows project](https://github.com/meliherdem06/GpCode-Windows)
 
 ## Contributing
