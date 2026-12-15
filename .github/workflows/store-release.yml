@@ -1,0 +1,51 @@
+name: Attach verified MSIX to GitHub Release
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Microsoft Store MSIX run ID on main
+        required: true
+        type: string
+      sha256:
+        description: MSIX SHA256 from the MakeAppx step
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  attach:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+      EXPECTED: ${{ inputs.sha256 }}
+    steps:
+      - name: Verify source workflow
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ && "$EXPECTED" =~ ^[0-9a-fA-F]{64}$ ]]
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e '
+            .path == ".github/workflows/store.yml" and .head_branch == "main"
+            and .head_repository.full_name == .repository.full_name
+            and .conclusion == "success" and (.event == "workflow_dispatch" or .event == "push")'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: GpCode-MSIX-x64
+          path: package
+      - name: Attach Store package without replacing any existing asset
+        run: |
+          set -euo pipefail
+          file=$(find package -type f -name 'GpCode-Store-*-x64.msix')
+          [[ "$file" =~ ^package/(Store/)?GpCode-Store-([0-9]+\.[0-9]+\.[0-9]+)-x64\.msix$ ]]
+          tag="v${BASH_REMATCH[2]}"
+          echo "$EXPECTED  $file" | sha256sum --check
+          gh release view "$tag" --json isDraft --jq '.isDraft' | grep -Fx false
+          gh release upload "$tag" "$file"
