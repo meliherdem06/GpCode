@@ -435,5 +435,8 @@
   "Set up snapshots": "Anlık görüntüleri ayarla",
   "Set up voice input": "Sesle yazmayı ayarla",
   "Set up your agents.": "Aracılarınızı kurun.",
-  "Use Set up another way.": "Başka bir yöntemle kur seçeneğini kullanın."
+  "Use Set up another way.": "Başka bir yöntemle kur seçeneğini kullanın.",
+  "Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.": "Bu izin yalnızca ilgili MCP aracı içindir. Aracı hesabınızdan bağımsızdır. Tarayıcıda onay verin ve son sayfa yüklenmese bile adresini buraya yapıştırın.",
+  "Address of the page your browser opened": "Tarayıcının açtığı sayfanın adresi",
+  "Could not open the sign-in page. Copy the link and open it in your browser.": "Giriş sayfası açılamadı. Bağlantıyı kopyalayıp tarayıcınıza yapıştırın."
 }

@@ -558,13 +558,11 @@ async function launch(opts) {
     ev.preventDefault();
     win.setTitle("GpCode");
   });
-  const external = (url) => {
-    if (
-      /^https:\/\//i.test(url) ||
-      /^http:\/\/(localhost|127\.0\.0\.1):\d+\//.test(url)
-    )
-      shell.openExternal(url).catch(() => {});
-  };
+  const { trustedFrame, openWebLink } = require("./external");
+  const external = (url) => openWebLink(shell, url);
+  ipcMain.handle("gp:open-external", (event, url) =>
+    trustedFrame(event, web, engine?.origin) && external(url)
+  );
   web.setWindowOpenHandler(({ url }) => {
     external(url);
     return { action: "deny" };

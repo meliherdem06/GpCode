@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld("gpWorkspace", {
+    openExternal: (url) => ipcRenderer.invoke("gp:open-external", url),
     checkForUpdates: () => ipcRenderer.invoke("gp:check-for-updates"),
     ...(process.platform === "darwin"
       ? {

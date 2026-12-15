@@ -82,6 +82,7 @@ function patchClient(client) {
     autoPanel = false,
     about = false,
     privacy = false;
+  let linkPatches = 0;
   for (const file of [
     "index.html",
     "manifest.webmanifest",
@@ -102,6 +103,21 @@ function patchClient(client) {
       .replaceAll("https://t3.codes/download", links.releases)
       .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
       .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
+    if (file.startsWith("assets/diffRendering-") ||
+        file.startsWith("assets/AddProviderInstanceDialog-")) {
+      src = patchExternalLinks(src, file.startsWith("assets/diffRendering-"));
+      linkPatches++;
+    }
+    if (file.startsWith("assets/McpServerIcon-")) {
+      // Keep the MCP callback form and copy button usable if the OS refuses.
+      const click = "onClick:()=>void s().shell.openExternal(L)";
+      if (src.split(click).length !== 2) throw Error("MCP browser flow changed");
+      src = src.replace(click,
+        'type:"button",onClick:async()=>{const attempt=O.current;try{await s().shell.openExternal(L)}catch{if(attempt===O.current)S({phase:"failed",url:L,message:document.documentElement.lang==="tr"?"Tarayıcı açılamadı. Bağlantıyı kopyalayıp tarayıcınıza yapıştırın.":"Copy the link and open it in your browser."})}}');
+      src = src.replace("Approve access in your browser. It then opens a page that may not load: copy that page's address and paste it here.",
+        "Only this MCP tool requires this permission. Your agent account is separate. Approve access in your browser, then paste the final address here even if the page does not load.");
+      linkPatches++;
+    }
     if (src.includes("https://t3.codes/privacy-policy")) {
       src = src.replaceAll("https://t3.codes/privacy-policy", links.privacy);
       privacy = true;
@@ -298,6 +314,7 @@ function patchClient(client) {
       src = src.replaceAll("compatibilityAdvisory?.message??", 'compatibilityAdvisory?.message?.replaceAll("T3 Code","GpCode")??');
     if (src !== original) fs.writeFileSync(full, src);
   }
+  if (linkPatches !== 3) throw Error("Missing sign-in browser integration");
   if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
   if (!about || !privacy) throw Error("GpCode About integration is missing");
   require("./i18n/install.cjs").installTurkish(assets);
@@ -307,4 +324,16 @@ function patchClient(client) {
     `export const { attribution, links, version } = ${JSON.stringify(info)};\n`,
   );
 }
-module.exports = {patchClient};
+// Keep the web fallback for browser-only clients. Electron denies blank
+// popups, so use its preload directly after the provider accepts consent.
+function patchExternalLinks(source, localApi) {
+  const marker = localApi
+    ? "openExternal:async e=>{if(window.desktopBridge)"
+    : "!window.desktopBridge?window.open(``,`_blank`):null";
+  if (source.split(marker).length !== 2)
+    throw Error("Workbench browser sign-in flow changed");
+  return source.replace(marker, localApi
+    ? 'openExternal:async e=>{if(window.gpWorkspace?.openExternal){if(!await window.gpWorkspace.openExternal(e))throw Error("Unable to open link.");return}if(window.desktopBridge)'
+    : "!window.gpWorkspace?.openExternal&&" + marker);
+}
+module.exports = {patchClient, patchExternalLinks};
