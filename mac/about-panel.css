@@ -1,0 +1,102 @@
+.gp-about {
+  --gp-about-accent: #3559d1;
+  --gp-about-accent-text: #fff;
+  display: grid;
+  gap: 1.75rem;
+  padding-block: 0.5rem 2rem;
+  color: var(--foreground);
+}
+
+.gp-about h1,
+.gp-about h2,
+.gp-about h3,
+.gp-about p {
+  margin: 0;
+}
+
+.gp-about .gp-about-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 1.25rem;
+  border-inline-start: 4px solid var(--gp-about-accent);
+  border-radius: 0.75rem;
+  background: var(--muted);
+}
+
+.gp-about-hero img {
+  border-radius: 0.75rem;
+}
+
+.gp-about-hero h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.gp-about-hero .gp-about-actions {
+  grid-column: 2;
+}
+
+.gp-about section h2 {
+  padding-block-end: 0.5rem;
+  border-block-end: 1px solid var(--border);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.gp-about-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.8rem 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.gp-about h3 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.gp-about p {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.gp-about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.gp-about-actions :is(a, button) {
+  display: inline-block;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  background: var(--background);
+  color: var(--foreground);
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.gp-about-actions :is(a, button):hover {
+  border-color: var(--gp-about-accent);
+}
+
+.gp-about-hero .gp-about-actions a:first-child {
+  border-color: var(--gp-about-accent);
+  background: var(--gp-about-accent);
+  color: var(--gp-about-accent-text);
+}
+
+.gp-about footer a {
+  display: inline-block;
+  margin-block-start: 0.4rem;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+}

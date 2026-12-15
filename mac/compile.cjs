@@ -58,6 +58,22 @@ if (process.platform === "darwin") {
       );
       require("./embedded-simulator.cjs")(path.join(contents, "Resources/app"));
       compile(arch, path.join(contents, "Helpers/GpDictate"));
+      if (arch === "arm64") {
+        execFileSync(
+          "xcrun",
+          [
+            "swiftc",
+            "-parse-as-library",
+            "-O",
+            "-target",
+            "arm64-apple-macosx14.0",
+            path.join(__dirname, "ComputerUse.swift"),
+            "-o",
+            path.join(contents, "Helpers/GpComputerUse"),
+          ],
+          { stdio: "inherit" },
+        );
+      }
       for (const key of [
         "NSMicrophoneUsageDescription",
         "NSSpeechRecognitionUsageDescription",

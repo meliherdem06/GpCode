@@ -2,7 +2,7 @@
 
 [Kurulum ve indirme](../README.md#install)
 
-## GpCode 1.0.0 · Apple Silicon
+## GpCode 1.1.0 · Apple Silicon
 
 GpCode, [T3 Code 0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) tabanlı bağımsız bir uygulamadır. T3 Tools ile bağlantısı yoktur. İstemci ve yerel sunucu [MIT lisansıyla](../LICENSE-T3-Code) dağıtılır.
 
@@ -11,6 +11,12 @@ Proje kökünde veya ios altında Xcode projesi, çalışma alanı ya da StoreKi
 **İzinler** — Yeni çalışma alanında cihaz desteği ve ajanların cihaz erişimi açıktır. Ajanlar cihaz ekranını görebilir ve kontrol edebilir. Settings → Devices bölümünde kapatabilirsiniz. Yeni sohbetlerde T3 Code’un varsayılanı Full access’tir. Komutlar ve dosya değişiklikleri ek onay olmadan çalışabilir. Model menüsünden Permissions seçerek değiştirebilirsiniz. macOS ve Xcode sistem izinleri geçerlidir.
 
 **Geçiş** — İlk kurulumda mevcut ChatGPT giriş dosyaları bu Mac’te ayrı hesap klasörlerine kopyalanır. Oturum yenilemek için Settings → Providers kullanın. Eski sohbetler ve API profilleri GpCode → Önceki sohbetler ve hesaplar menüsünde kalır. Yeni sohbetler ayrı bir veritabanında tutulur. Intel Mac’te önceki Atölye arayüzü kullanılır.
+
+### Bilgisayar kullanımı
+
+Apple Silicon ve macOS 14 veya sonraki sürümlerde Codex ve Claude Code sohbetleri, GpCode’un `gpcode-computer` aracını kullanabilir. **Bilgisayar Kullanımı → Pencere paylaş** menüsünden açık bir pencereyi seçip paylaşımı onayla. macOS’ta Ekran Kaydı izni görüntü alma, Erişilebilirlik izni ise pencerenin denetimlerini kullanma içindir. Tıklama ve yazma için seçtiğin pencereyi öne getir.
+
+Sohbette, örneğin “Paylaştığım pencerenin ekran görüntüsünü al ve görünen denetimleri söyle” diye isteyebilirsin. Ajan, erişilebilir düğmelere basabilir ve metin alanlarını doldurabilir. Paylaşılan görüntü seçili modele gönderilebilir. **Paylaşımı durdur** erişimi keser. GpCode yeniden açıldığında pencere paylaşımı kapalı başlar.
 
 ## Önceki sohbetler ve Intel Mac · Atölye
 

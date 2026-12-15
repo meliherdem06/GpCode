@@ -103,8 +103,58 @@ async function portFor(base) {
   fs.writeFileSync(saved, String(chosen));
   return chosen;
 }
-async function start({ resources, base, profiles = [], folder }) {
+function registerComputerUse(base) {
+  const file = path.join(base, "userdata/settings.json");
+  const settings = JSON.parse(fs.readFileSync(file, "utf8"));
+  const servers = (settings.mcpServers ??= {});
+  const previous = servers["gpcode-computer"];
+  const url = "${GPCODE_COMPUTER_URL}";
+  const authorization = "${GPCODE_COMPUTER_AUTHORIZATION}";
+  if (
+    previous?.transport?.url === url &&
+    previous.transport.headers?.some(
+      (header) =>
+        header.name === "Authorization" &&
+        (header.value === authorization || header.valueRedacted),
+    )
+  )
+    return;
+  servers["gpcode-computer"] = {
+    enabled: previous?.enabled ?? true,
+    transport: {
+      type: "http",
+      url,
+      headers: [
+        { name: "Authorization", value: authorization, sensitive: true },
+      ],
+    },
+  };
+  const temporary = `${file}.${process.pid}.computer`;
+  try {
+    fs.writeFileSync(temporary, JSON.stringify(settings, null, 2), {
+      mode: 0o600,
+    });
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+}
+async function start({
+  resources,
+  base,
+  profiles = [],
+  folder,
+  computerTransport,
+}) {
   prepare(base, resources, profiles);
+  if (computerTransport) {
+    try {
+      registerComputerUse(base);
+    } catch (error) {
+      console.error("Bilgisayar kullanımı kaydedilemedi:", error.message);
+      computerTransport = undefined;
+    }
+  }
   const port = await portFor(base),
     origin = "http://127.0.0.1:" + port;
   const secret = nonce(),
@@ -114,6 +164,7 @@ async function start({ resources, base, profiles = [], folder }) {
   const env = {
     ...process.env,
     DO_NOT_TRACK: "1",
+    T3CODE_TELEMETRY_ENABLED: "false",
     T3CODE_HOME: base,
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: cwd === folder ? "true" : "false",
     PATH: [
@@ -135,8 +186,14 @@ async function start({ resources, base, profiles = [], folder }) {
     "CODEX_ACCESS_TOKEN",
     "CODEX_API_KEY",
     "CODEX_HOME",
+    "GPCODE_COMPUTER_URL",
+    "GPCODE_COMPUTER_AUTHORIZATION",
   ])
     delete env[k];
+  if (computerTransport) {
+    env.GPCODE_COMPUTER_URL = computerTransport.url;
+    env.GPCODE_COMPUTER_AUTHORIZATION = computerTransport.headers[0].value;
+  }
   const child = spawn(
     path.join(resources, "workbench/t3"),
     ["--bootstrap-fd", "3"],
@@ -210,6 +267,7 @@ async function start({ resources, base, profiles = [], folder }) {
         child,
         origin,
         stop,
+        computerUseRegistered: Boolean(computerTransport),
         cookie: {
           name: match[1],
           value: match[2],
@@ -283,6 +341,8 @@ async function launch(opts) {
     shell,
     dialog,
     ipcMain,
+    desktopCapturer,
+    systemPreferences,
   } = require("electron");
   const win = new BrowserWindow({
     title: "GpCode",
@@ -304,37 +364,137 @@ async function launch(opts) {
     app.quit();
   };
   const update = require("./updates").updates(win);
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { role: "appMenu" },
-      { role: "editMenu" },
-      { role: "viewMenu" },
-      {
-        label: "GpCode",
-        submenu: [
-          { label: "Güncellemeleri denetle", click: () => update("menu") },
-          { label: "Önceki sohbetler ve hesaplar", click: legacy },
-          {
-            label: "Açık kaynak bilgisi",
-            click: () =>
-              dialog.showMessageBox(win, {
-                message: "GpCode",
+  const { configureAbout, helpMenu } = require("./about");
+  configureAbout(app);
+  const helper = path.join(opts.resources, "../Helpers/GpComputerUse");
+  let computer,
+    selectingWindow = false;
+  const askForWindow = async () => {
+    if (selectingWindow || win.isDestroyed()) return;
+    selectingWindow = true;
+    try {
+      const needsScreenAccess =
+        systemPreferences.getMediaAccessStatus("screen") === "not-determined";
+      const sources = await desktopCapturer.getSources({
+        types: ["window"],
+        thumbnailSize: {
+          width: needsScreenAccess ? 1 : 0,
+          height: needsScreenAccess ? 1 : 0,
+        },
+      });
+      const windows = [];
+      for (const source of sources) {
+        const match = /^window:(\d+):\d+$/.exec(source.id);
+        if (match && source.name)
+          windows.push({ id: Number(match[1]), label: source.name });
+      }
+      if (
+        !windows.length ||
+        systemPreferences.getMediaAccessStatus("screen") !== "granted"
+      )
+        throw Error(
+          "Paylaşmak istediğin pencereyi aç ve macOS ayarlarında GpCode’a Ekran Kaydı izni ver.",
+        );
+
+      Menu.buildFromTemplate(
+        windows.map(({ id, label }) => ({
+          label,
+          click: async () => {
+            try {
+              const { response } = await dialog.showMessageBox(win, {
+                type: "question",
+                message: `“${label}” penceresi paylaşılsın mı?`,
                 detail:
-                  "Unofficial fork based on T3 Code. Not affiliated with or endorsed by T3 Tools, Inc. MIT © 2026 T3 Tools Inc.",
-              }),
+                  "GpCode’daki ajanlar bu pencerenin görüntüsünü seçili model sağlayıcısına gönderebilir ve pencerenin erişilebilir denetimlerini kullanabilir. Paylaştıktan sonra pencereyi öne getir. Bilgisayar Kullanımı menüsünden paylaşımı durdurabilirsin.",
+                buttons: ["Vazgeç", "Pencereyi paylaş"],
+                defaultId: 0,
+                cancelId: 0,
+              });
+              if (response !== 1 || win.isDestroyed()) return;
+              await computer.share(id, label);
+              systemPreferences.isTrustedAccessibilityClient(true);
+              setMenu();
+            } catch (error) {
+              dialog.showErrorBox("Bilgisayar kullanımı", error.message);
+            }
           },
-        ],
-      },
-    ]),
-  );
+        })),
+      ).popup({ window: win });
+    } catch (error) {
+      dialog.showErrorBox("Bilgisayar kullanımı", error.message);
+    } finally {
+      selectingWindow = false;
+    }
+  };
+  const setMenu = () =>
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate([
+        { role: "appMenu" },
+        { role: "editMenu" },
+        { role: "viewMenu" },
+        {
+          label: "GpCode",
+          submenu: [
+            { label: "Güncellemeleri denetle", click: () => update("menu") },
+            { label: "Önceki sohbetler ve hesaplar", click: legacy },
+          ],
+        },
+        ...(computer
+          ? [
+              {
+                label: "Bilgisayar Kullanımı",
+                submenu: [
+                  { label: "Pencere paylaş…", click: askForWindow },
+                  {
+                    label: computer.sharedWindow
+                      ? `Paylaşılıyor · ${computer.sharedWindow}`
+                      : "Pencere paylaşımı kapalı",
+                    enabled: false,
+                  },
+                  {
+                    label: "Paylaşımı durdur",
+                    enabled: Boolean(computer.sharedWindow),
+                    click: () => {
+                      computer.revoke();
+                      setMenu();
+                    },
+                  },
+                  { type: "separator" },
+                  {
+                    label: "Ekran Kaydı ayarları…",
+                    click: () =>
+                      shell
+                        .openExternal(
+                          "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
+                        )
+                        .catch(() => {}),
+                  },
+                ],
+              },
+            ]
+          : []),
+        helpMenu(shell),
+      ]),
+    );
+  setMenu();
   let engine,
     closing = false;
   app.on("before-quit", () => {
     closing = true;
+    computer?.stop();
     engine?.stop();
   });
   win.on("closed", () => app.quit());
   const web = win.webContents;
+  ipcMain.handle("gp:check-for-updates", (event) => {
+    if (
+      engine &&
+      event.sender === web &&
+      event.senderFrame === web.mainFrame &&
+      new URL(event.senderFrame.url).origin === engine.origin
+    )
+      return update("menu");
+  });
   let recovering = false;
   ipcMain.handle("gp:recover-sim", async (event, id) => {
     if (
@@ -403,12 +563,34 @@ async function launch(opts) {
     }
   });
   try {
-    engine = await start(opts);
+    let computerTransport;
+    if (
+      process.platform === "darwin" &&
+      Number(require("node:os").release().split(".")[0]) >= 23 &&
+      fs.existsSync(helper)
+    ) {
+      computer = require("./computer-use").computerUse(helper);
+      try {
+        computerTransport = await computer.start();
+      } catch (error) {
+        console.error("Bilgisayar kullanımı başlatılamadı:", error.message);
+        computer = undefined;
+      }
+    }
+    engine = await start({ ...opts, computerTransport });
     if (closing) {
       engine.stop();
       return;
     }
+    if (computer && !engine.computerUseRegistered) {
+      computer.stop();
+      computer = undefined;
+    }
+    setMenu();
     engine.child.once("exit", () => {
+      computer?.stop();
+      computer = undefined;
+      setMenu();
       if (!closing && !win.isDestroyed()) {
         web.stop();
         win.loadURL("about:blank");
@@ -421,6 +603,9 @@ async function launch(opts) {
     await web.session.cookies.set(engine.cookie);
     await win.loadURL(engine.origin);
   } catch (err) {
+    computer?.stop();
+    computer = undefined;
+    if (!closing) setMenu();
     engine?.stop();
     if (closing || win.isDestroyed()) return;
     const { response } = await dialog.showMessageBox(win, {

@@ -4,6 +4,8 @@ const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
 const { execFileSync: exec } = require("node:child_process");
+const { attribution, links } = require("../about");
+const { version: appVersion } = require("../package.json");
 const cache = path.resolve(__dirname, "../.native");
 function verify(file, algorithm, expected) {
   const digest = crypto
@@ -11,6 +13,52 @@ function verify(file, algorithm, expected) {
     .update(fs.readFileSync(file))
     .digest(algorithm === "sha256" ? "hex" : "base64");
   if (digest !== expected) throw Error("Paket doğrulanamadı: " + file);
+}
+function addLicenseNotices(client) {
+  const file = path.join(client, "third-party-licenses.json");
+  const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (manifest.schemaVersion !== 1 || !Array.isArray(manifest.entries))
+    throw Error("Open source license manifest changed");
+  const notices = [
+    {
+      name: "GpCode",
+      version: appVersion,
+      license: "MIT",
+      files: ["LICENSE"],
+      sourceUrl: links.repository,
+      bundles: ["desktop"],
+    },
+    {
+      name: "T3 Code",
+      version: "0.1.16",
+      license: "MIT",
+      files: ["LICENSE-T3-Code"],
+      sourceUrl: "https://github.com/pingdotgg/t3code/tree/v0.1.16",
+      bundles: ["server", "web"],
+    },
+    {
+      name: "OpenAI Codex",
+      version: null,
+      license: "Apache-2.0",
+      files: ["mac/Codex-LICENSE.txt", "mac/Codex-NOTICE.txt"],
+      sourceUrl: "https://github.com/openai/codex",
+      bundles: ["desktop"],
+    },
+  ];
+  for (const { files, ...notice } of notices) {
+    const noticeText = files
+      .map((name) => fs.readFileSync(path.resolve(__dirname, "..", name), "utf8"))
+      .join("\n\n");
+    if (
+      manifest.entries.some((entry) =>
+        entry.kind === "custom" && entry.name === notice.name && entry.version === notice.version,
+      )
+    )
+      throw Error("Duplicate open source license: " + notice.name);
+    manifest.entries.push({ ...notice, kind: "custom", noticeText });
+  }
+  manifest.entries.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  fs.writeFileSync(file, JSON.stringify(manifest));
 }
 function patchClient(client) {
   const assets = path.join(client, "assets");
@@ -33,9 +81,16 @@ function patchClient(client) {
     path.join(client, "favicon.ico"),
     Buffer.concat([header, favicon]),
   );
+  fs.copyFileSync(
+    path.join(__dirname, "about-panel.css"),
+    path.join(assets, "gpcode-about.css"),
+  );
+  addLicenseNotices(client);
   let frames = false,
     hooked = false,
-    autoPanel = false;
+    autoPanel = false,
+    about = false,
+    privacy = false;
   for (const file of [
     "index.html",
     "manifest.webmanifest",
@@ -47,9 +102,39 @@ function patchClient(client) {
     const full = path.join(client, file);
     const original = fs.readFileSync(full, "utf8");
     let src = original
+      .replaceAll(
+        "T3 Code collects pseudonymous product usage data to improve the app. To opt out, see the",
+        "Product usage analytics for the bundled workspace are disabled. For details, see the",
+      )
       .replaceAll("T3 Code (Beta)", "GpCode")
       .replaceAll("T3 Code", "GpCode");
+    if (src.includes("https://t3.codes/privacy-policy")) {
+      src = src.replaceAll("https://t3.codes/privacy-policy", links.privacy);
+      privacy = true;
+    }
+    if (file.startsWith("assets/_chat.settings.about-")) {
+      if (
+        !original.includes('import{t as e}from"./SettingsPanels-') ||
+        !original.includes("export{t as component}")
+      )
+        throw Error("Settings About route changed");
+      src = fs.readFileSync(path.join(__dirname, "about-panel.mjs"), "utf8");
+      about = true;
+    }
     if (file.startsWith("assets/main-")) {
+      // Keep the settings search labels aligned with the new panel.
+      src = src.replace('"/settings/about":J(`About`)', '"/settings/about":J(`Hakkında`)');
+      for (const [id, oldTitle, title] of [
+        ["app-version", "Version", "Sürüm"],
+        ["mobile-app", "Mobile app", "Mobil erişim"],
+        ["welcome-page", "Welcome page", "Başlangıç"],
+        ["privacy-policy", "Privacy policy", "Gizlilik politikası"],
+        ["open-source-licenses", "Open source licenses", "Açık kaynak lisansları"],
+      ]) {
+        const entry = `id:\`${id}\`,title:J(\`${oldTitle}\`)`;
+        if (!src.includes(entry)) throw Error("Settings search entry changed: " + id);
+        src = src.replace(entry, `id:\`${id}\`,title:J(\`${title}\`)`);
+      }
       src = src.replace(
         'r=(0,Q.jsx)(K_,{"aria-label":`T3`,className:`h-[1cap] w-auto shrink-0`})',
         "r=(0,Q.jsx)(`img`,{src:`/apple-touch-icon.png`,alt:``,width:28,height:28,style:{width:28,height:28},className:`shrink-0`})",
@@ -68,7 +153,7 @@ function patchClient(client) {
     if (file === "index.html")
       src = src.replace(
         "<head>",
-        `<head><script>
+        `<head><link rel="stylesheet" href="/assets/gpcode-about.css"><script>
  try{const k="t3code:client-settings:v1",s=JSON.parse(localStorage.getItem(k)||"{}");
  if(s.onboardingCompletedAt===undefined)s.onboardingCompletedAt=new Date().toISOString();
  if(s.browserAutoShowFloatingPreview===undefined)s.browserAutoShowFloatingPreview=false;
@@ -208,6 +293,13 @@ function patchClient(client) {
     if (src !== original) fs.writeFileSync(full, src);
   }
   if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
+  if (!about || !privacy) throw Error("GpCode About integration is missing");
+  // Write after the upstream branding pass so that the attribution stays literal.
+  const info = { attribution, links, version: appVersion };
+  fs.writeFileSync(
+    path.join(assets, "gpcode-about-info.js"),
+    `export const { attribution, links, version } = ${JSON.stringify(info)};\n`,
+  );
 }
 function bundle(resources, arch) {
   fs.mkdirSync(cache, { recursive: true });

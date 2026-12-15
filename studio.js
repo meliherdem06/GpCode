@@ -36,6 +36,7 @@ gp.upgrade(({ msg, ready }) => {
 $("#install").onclick = () => gp.send("updates", { op: "install" });
 $("#check").onclick = () => gp.send("updates", { op: "check" });
 $("#releases").onclick = () => gp.send("updates", { op: "releases" });
+$("#about").onclick = () => gp.send("about").catch(error);
 function overview() {
   if (!$("#accounts").open) return;
   const select = $("#routeModel"),

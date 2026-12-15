@@ -6,10 +6,12 @@ const {
   dialog,
   Menu,
   session,
+  shell,
 } = require("electron");
 const fs = require("node:fs"),
   path = require("node:path");
 const { profile, partition } = require("./profiles");
+const { configureAbout, helpMenu } = require("./about");
 let win,
   file,
   profiles = [],
@@ -278,6 +280,7 @@ async function command(event, op, data) {
     return;
   if (op === "dictate" && data.op === "cancel") return voice(data);
   if (op === "updates") return upgrade(data.op);
+  if (op === "about") return app.showAboutPanel();
   const p = profiles.find((x) => x.id === data?.id);
   if (op === "add-api") {
     if (blocked()) throw Error("Önce çalışan yanıtı durdur.");
@@ -691,6 +694,7 @@ app.whenReady().then(() => {
   project = new Project(app.getPath("userData"), folder);
   profiles = profiles.map((x) => ({ ...x, folder }));
   app.setName?.("GpCode");
+  configureAbout(app);
   if (process.platform === "darwin")
     app.dock?.setIcon(path.join(__dirname, "mobile/gpcode.png"));
   win = new BrowserWindow({
@@ -742,6 +746,7 @@ app.whenReady().then(() => {
           click: () => select(profiles[i]?.id),
         })),
       },
+      helpMenu(shell),
     ]),
   );
   for (const p of profiles) {
