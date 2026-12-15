@@ -1,7 +1,7 @@
 name: macOS build
 on:
   push:
-    branches: [main, monorepo]
+    branches: [main]
     paths-ignore: ["platforms/windows/**", ".github/workflows/windows.yml", "docs/**", "README.md"]
   workflow_dispatch:
 permissions:
@@ -23,7 +23,8 @@ jobs:
           xcode-select -p
           (xcrun simctl list devices available -j > "$RUNNER_TEMP/phones.json" 2> "$RUNNER_TEMP/sim.log") </dev/null &
       - run: npm ci
-      - run: npm test
+      - run: npm run test:unit
+      - run: npm run test:integration
       - run: npm run mac
       - name: Verify both dictation helpers and privacy keys
         run: |

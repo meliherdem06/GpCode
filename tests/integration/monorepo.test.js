@@ -93,3 +93,18 @@ test("account migration and quota changes preserve the workspace and each accoun
   assert.equal(fs.readFileSync(auth(target), "utf8"), "refreshed");
   assert.equal(fs.readFileSync(auth("codex"), "utf8"), "a");
 });
+
+test("Windows device panel recognizes native and nested Android projects, not generic Gradle projects", async (t) => {
+  const { isAndroidProject } = require("../../packages/workbench/devices");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "GpCode Android "));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(dir, "build.gradle"), "");
+  assert.equal(await isAndroidProject(dir), false);
+  assert.equal(await isAndroidProject("relative"), false);
+  const project = path.join(dir, "android");
+  const src = path.join(project, "app", "src", "main");
+  fs.mkdirSync(src, { recursive: true });
+  fs.writeFileSync(path.join(src, "AndroidManifest.xml"), "<manifest/>");
+  assert.ok(await isAndroidProject(dir));
+  assert.ok(await isAndroidProject(project));
+});

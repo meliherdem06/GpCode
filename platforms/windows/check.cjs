@@ -37,10 +37,13 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "GpCode check "));
     }),
   );
   assert.ok(refused.error, "Invalid desktop window must be refused");
+  const folder = path.join(temp, "Sample");
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, "AndroidManifest.xml"), "<manifest/>");
   const engine = await start({
     resources,
     base: path.join(temp, "home"),
-    folder: temp,
+    folder,
   });
   try {
     const headers = { cookie: engine.cookie.name + "=" + engine.cookie.value };
@@ -53,6 +56,34 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "GpCode check "));
       /<title>GpCode/,
     );
     console.log("Authenticated Windows workspace and native tools verified");
+    const { chromium } = require("playwright-core");
+    const browser = await chromium.launch({ channel: "chrome" });
+    try {
+      const page = await browser.newPage({
+        viewport: { width: 1400, height: 850 },
+      });
+      const { name, value, url } = engine.cookie;
+      await page
+        .context()
+        .addCookies([{ name, value, url, httpOnly: true, sameSite: "Strict" }]);
+      const { isAndroidProject } = require(
+        path.join(resources, "app/packages/workbench/devices.js"),
+      );
+      await page.exposeFunction("checkProject", (cwd) => isAndroidProject(cwd));
+      await page.addInitScript(() => {
+        window.gpWorkspace = { isAndroidProject: window.checkProject };
+      });
+      await page.goto(engine.origin);
+      await page
+        .getByText("Device", { exact: true })
+        .first()
+        .waitFor({ timeout: 90000 });
+      console.log(
+        "Windows Android project opened the Device panel without a click",
+      );
+    } finally {
+      await browser.close();
+    }
   } finally {
     engine.stop();
   }

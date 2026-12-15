@@ -32,3 +32,7 @@ Pencere paylaşımı kullanıcının seçtiği pencereye bağlıdır. Ekran gör
 ## Doğrulama
 
 GitHub Actions Windows’ta kurulumdan sonra paket içindeki sunucuyu ve yerel araçları, macOS’ta uygulama imzasını, DMG içeriğini ve sağ panelde iPhone görüntüsünü kontrol eder. Test için kişisel hesap veya API anahtarı gerekmez. Canlı sağlayıcı girişlerini ve gerçek mikrofon kullanımını ayrıca deneyin.
+
+## Windows sürümünü ekleme
+
+Mac paketleri yayınlandıktan sonra GitHub Actions içinde **Windows x64 → Run workflow** seçin. Ana dalda `publish` seçeneği etkinleştirilirse testlerden geçen Windows kurulumu, güncelleme dosyaları ve kaynak commit bilgisi aynı sürüme eklenir. Mevcut dosyaların üzerine yazılmaz.

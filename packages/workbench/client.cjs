@@ -169,11 +169,11 @@ function patchClient(client) {
         anchor +
           `
       Z.useEffect(()=>{
-        if(!window.gpWorkspace?.isAppleProject||!n||!C||u||g||i||!o?.enableDeviceSupport||!o.deviceOnboardingCompleted)return;
+        if(!(window.gpWorkspace?.isAppleProject||window.gpWorkspace?.isAndroidProject)||!n||!C||u||g||i||!o?.enableDeviceSupport||!o.deviceOnboardingCompleted)return;
         const key="gp-device:"+yc(n);
         if(sessionStorage.getItem(key))return;
         let cancel=false;
-        window.gpWorkspace.isAppleProject(C).then(ok=>{
+        (window.gpWorkspace.isAppleProject||window.gpWorkspace.isAndroidProject)(C).then(ok=>{
           if(cancel||!ok||sessionStorage.getItem(key))return;
           sessionStorage.setItem(key,"1");
           re();
@@ -243,9 +243,10 @@ function patchClient(client) {
             `
  const gpSelect=Z.useRef(null),gpAttempt=Z.useRef(null),gpList=Z.useRef(null);
  gpList.current=p;
- const gpEmpty=!a.devices.some(x=>x.platform==="ios"&&!x.physical);
+ const gpPlatform=window.gpWorkspace?.isAndroidProject?"android":"ios";
+ const gpEmpty=!a.devices.some(x=>x.platform===gpPlatform&&!x.physical);
  Z.useEffect(()=>{
- if(!window.gpWorkspace?.isAppleProject||!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||!gpEmpty)return;
+ if(!(window.gpWorkspace?.isAppleProject||window.gpWorkspace?.isAndroidProject)||!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||!gpEmpty)return;
  const timers=[12000,35000,75000,135000,210000].map(ms=>setTimeout(()=>{
  void gpList.current({environmentId:n,input:{}});
  },ms));
@@ -255,8 +256,7 @@ function patchClient(client) {
  if(!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||C||w||!gpSelect.current)return;
  const key=b+":"+e.surface.id;
  if(gpAttempt.current?.key===key||a.sessions.some(x=>x.threadId===r)||a.bootingDevices?.some(x=>x.threadId===r))return;
- const ios=a.devices.filter(d=>d.platform==="ios"&&!d.physical&&d.supported!==false&&a.hosts.some(h=>h.id===d.hostId&&h.kind==="local"));
- const phone=ios.find(d=>d.booted&&/iphone/i.test(d.name))||ios.find(d=>d.booted)||ios.find(d=>/iphone/i.test(d.name))||ios[0];
+ const phone=(${require("./devices").selectVirtual.toString()})(a.devices,a.hosts,gpPlatform);
  if(!phone)return;
  gpAttempt.current={key,phone,tries:0};void gpSelect.current(Tt(phone));
  },[a,b,r,e.visible,e.surface,o,q,C,w]);

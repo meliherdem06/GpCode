@@ -1,8 +1,15 @@
 name: Windows x64
 on:
   push:
-    branches: [main, monorepo]
+    branches: [main]
+    paths-ignore: ["platforms/macos/**", ".github/workflows/mac.yml", "docs/**", "README.md"]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Attach the tested EXE and updater files to the existing matching release
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 jobs:
@@ -50,3 +57,38 @@ jobs:
             dist/windows/latest.yml
           compression-level: 0
           if-no-files-found: error
+  publish:
+    needs: installer
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: GpCode-Windows-x64
+          path: dist/windows
+      - name: Attach Windows assets without replacing existing files
+        working-directory: dist/windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("../../package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          exe="GpCode-Windows-$version-x64.exe"
+          test -s "$exe"
+          test -s "$exe.blockmap"
+          grep -Fx "version: $version" latest.yml
+          grep -Fx "path: $exe" latest.yml
+          grep -Fx "sha512: $(openssl dgst -sha512 -binary "$exe" | openssl base64 -A)" latest.yml
+          tag="v$version"
+          gh release view "$tag" --json assets,isDraft > /tmp/gp-release.json
+          jq -e '(.isDraft == false) and ([.assets[].name | select(. == "latest.yml" or endswith(".exe"))] | length == 0)' /tmp/gp-release.json
+          printf 'Windows source: %s/%s/commit/%s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" > Windows-build.txt
+          sha256sum "$exe" "$exe.blockmap" latest.yml >> Windows-build.txt
+          gh release upload "$tag" "$exe" "$exe.blockmap" Windows-build.txt
+          gh release upload "$tag" latest.yml

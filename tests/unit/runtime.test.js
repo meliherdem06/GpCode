@@ -40,3 +40,28 @@ test("Mac preserves its private bootstrap pipe and native command paths", () => 
   assert.match(env.PATH, /\/codex\/codex-path:\/bin:/);
   assert(!env.PATH.includes(";"));
 });
+
+test("automatic device selection ignores real devices, other platforms and remote hosts", () => {
+  const { selectVirtual } = require("../../packages/workbench/devices");
+  const hosts = [
+    { id: "a", kind: "local" },
+    { id: "b", kind: "ssh" },
+  ];
+  const phone = {
+    platform: "android",
+    name: "Pixel",
+    hostId: "a",
+    physical: false,
+  };
+  const excluded = [
+    { ...phone, physical: true },
+    { ...phone, hostId: "b" },
+    { ...phone, supported: false },
+  ];
+  assert.equal(selectVirtual(excluded, hosts, "android"), undefined);
+  const running = { ...phone, booted: true },
+    ios = { ...phone, platform: "ios", name: "iPhone" };
+  const devices = [...excluded, ios, phone, running];
+  assert.equal(selectVirtual(devices, hosts, "android"), running);
+  assert.equal(selectVirtual(devices, hosts, "ios"), ios);
+});

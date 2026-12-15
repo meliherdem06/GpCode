@@ -539,16 +539,21 @@ async function launch(opts) {
       capturing = false;
     }
   });
-  ipcMain.handle("gp:apple-project", (event, cwd) => {
-    if (
-      !engine ||
-      event.sender !== web ||
-      event.senderFrame !== web.mainFrame ||
-      new URL(event.senderFrame.url).origin !== engine.origin
-    )
-      return false;
-    return isAppleProject(cwd);
-  });
+  ipcMain.handle(
+    windows ? "gp:android-project" : "gp:apple-project",
+    (event, cwd) => {
+      if (
+        !engine ||
+        event.sender !== web ||
+        event.senderFrame !== web.mainFrame ||
+        new URL(event.senderFrame.url).origin !== engine.origin
+      )
+        return false;
+      return windows
+        ? require("./devices").isAndroidProject(cwd)
+        : isAppleProject(cwd);
+    },
+  );
   win.on("page-title-updated", (ev) => {
     ev.preventDefault();
     win.setTitle("GpCode");

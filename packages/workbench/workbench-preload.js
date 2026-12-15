@@ -8,5 +8,8 @@ if (process.isMainFrame)
           simulatorFrame: (id) => ipcRenderer.invoke("gp:sim-frame", id),
           isAppleProject: (cwd) => ipcRenderer.invoke("gp:apple-project", cwd),
         }
-      : {}),
+      : {
+          isAndroidProject: (cwd) =>
+            ipcRenderer.invoke("gp:android-project", cwd),
+        }),
   });

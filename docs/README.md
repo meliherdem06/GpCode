@@ -6,7 +6,7 @@
 
 İki sistem aynı masaüstü arayüzünü ve proje kodunu kullanır. Windows kurulumu için GpCode sürümlerinden x64 EXE’yi çalıştırın. Önceki Windows kurulumunun profilleri aynı kullanıcı dizininde kalır. Intel Mac’te Atölye kullanılır.
 
-Windows’ta PowerShell terminali, Windows erişilebilirlik denetimleri ve Android SDK kullanılabilir. iPhone simülatörü için macOS, Xcode ve bir iOS çalışma zamanı gerekir. Windows’ta Android Studio ile bir sanal cihaz oluşturun. Android SDK konumunu gerektiğinde ANDROID_HOME değişkeniyle belirtin.
+Windows’ta PowerShell terminali, Windows erişilebilirlik denetimleri ve Android SDK kullanılabilir. iPhone simülatörü için macOS, Xcode ve bir iOS çalışma zamanı gerekir. Windows’ta Android Studio ile bir sanal cihaz oluşturun. AndroidManifest.xml bulunan standart Android projelerinde Device paneli otomatik açılır ve yerel bir sanal cihaz seçilir. Android SDK konumunu gerektiğinde ANDROID_HOME değişkeniyle belirtin.
 
 [Depo düzeni, derleme ve testler](development.md)
 
