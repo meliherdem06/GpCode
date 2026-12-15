@@ -95,3 +95,24 @@ test("recovery waits only for the selected local Simulator UUID", async () => {
     ["/usr/bin/xcrun", ["simctl", "bootstatus", id, "-b"], { timeout: 180000 }],
   ]);
 });
+
+test("embedded iPhone boot and input do not launch an external Simulator window", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gp-embedded-"));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const agent = "node_modules/agent-device/dist/src/";
+  const files = [
+    "device-hub/vendor/serve-sim/dist/serve-sim.js",
+    agent + "simulator.js",
+    agent + "system-surface-foreground.js",
+  ];
+  fs.mkdirSync(path.join(tmp, agent), { recursive: true });
+  for (const file of files.slice(1))
+    fs.copyFileSync(path.join(__dirname, file), path.join(tmp, file));
+  require("./mac/device-hub.cjs")(path.join(tmp, "device-hub"), "arm64");
+  require("./mac/embedded-simulator.cjs")(tmp);
+  for (const file of files) {
+    const src = fs.readFileSync(path.join(tmp, file), "utf8");
+    assert.doesNotMatch(src, /J\.run\("\/usr\/bin\/open",Q\)|`-g`,`-a`,`Simulator`/);
+    require("node:child_process").execFileSync(process.execPath, ["--check", "--input-type=module"], {input: src});
+  }
+});

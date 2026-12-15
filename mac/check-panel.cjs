@@ -11,6 +11,11 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp-panel-"));
 const folder = path.join(temp, "Game");
 fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
 (async () => {
+  const externalUIs = () => require("node:child_process")
+    .execFileSync("ps", ["-axo", "pid=,comm="], {encoding:"utf8"})
+    .split("\n")
+    .filter(line => /\/(Simulator|Xcode|Device Hub|DeviceHub)\.app\/Contents\/MacOS\//.test(line));
+  const existing = new Set(externalUIs());
   const engine = await start({
     resources,
     base: path.join(temp, "workbench"),
@@ -65,6 +70,8 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
         null,
         { timeout: 310000 },
       );
+      const opened = externalUIs().filter(line => !existing.has(line));
+      if (opened.length) throw Error("Unexpected external device UI: " + opened.join(", "));
       console.log(
         "Portrait device stream in right panel",
         (await page.locator("img[data-gp-frame]").count()) ? "simctl" : "video",

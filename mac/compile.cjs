@@ -56,6 +56,7 @@ if (process.platform === "darwin") {
         path.join(contents, "Resources/app/device-hub"),
         arch,
       );
+      require("./embedded-simulator.cjs")(path.join(contents, "Resources/app"));
       compile(arch, path.join(contents, "Helpers/GpDictate"));
       for (const key of [
         "NSMicrophoneUsageDescription",
