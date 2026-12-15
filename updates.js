@@ -47,12 +47,16 @@ function updates(win, api = require("electron"), signed = verify) {
   let checking = false,
     ready = false,
     busy = false;
+  let manual = false;
   const report = (msg) => {
     if (!win.isDestroyed()) win.webContents.send("upgrade", { msg, ready });
   };
   const finish = (msg) => {
     checking = false;
     report(msg);
+    if (manual && !ready && !win.isDestroyed())
+      dialog.showMessageBox(win, { message: msg }).catch(() => {});
+    manual = false;
   };
   const restart = async () => {
     if (!ready || busy || win.isDestroyed()) return;
@@ -149,12 +153,18 @@ function updates(win, api = require("electron"), signed = verify) {
     if (!ready) check().catch(() => {});
   }, 6 * 3600000);
   win.once("closed", () => clearInterval(timer));
-  return (op) =>
-    op === "releases"
-      ? shell.openExternal(releases)
-      : op === "install"
-        ? restart()
-        : check();
+  return (op) => {
+    if (op === "releases") return shell.openExternal(releases);
+    if (op === "install" || ready) return restart();
+    if (op === "menu") {
+      if (checking)
+        return dialog.showMessageBox(win, {
+          message: "Güncelleme denetimi veya indirme devam ediyor.",
+        });
+      manual = true;
+    }
+    return check();
+  };
 }
 function verify(app) {
   if (process.platform !== "darwin") return false;

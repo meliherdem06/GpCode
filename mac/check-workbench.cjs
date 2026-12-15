@@ -7,6 +7,20 @@ const resources = path.resolve(process.argv[2]);
 const { start } = require(path.join(resources, "app/workbench.js"));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp engine-"));
 (async () => {
+  const map = path.join(temp, "test.blockmap");
+  execFileSync(path.join(resources, "gp-blockmap"), [
+    "blockmap",
+    "-i",
+    path.join(resources, "app-update.yml"),
+    "-o",
+    map,
+  ]);
+  assert(fs.statSync(map).size > 0);
+  assert.equal(
+    typeof require(path.join(resources, "app/node_modules/electron-updater"))
+      .MacUpdater,
+    "function",
+  );
   const node = path.join(resources, "runtime/bin/node");
   assert.match(
     execFileSync(

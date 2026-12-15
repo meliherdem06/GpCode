@@ -300,7 +300,7 @@ async function launch(opts) {
       {
         label: "GpCode",
         submenu: [
-          { label: "Güncellemeleri denetle", click: () => update("check") },
+          { label: "Güncellemeleri denetle", click: () => update("menu") },
           { label: "Önceki sohbetler ve hesaplar", click: legacy },
           {
             label: "Açık kaynak bilgisi",
