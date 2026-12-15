@@ -1,0 +1,84 @@
+name: Publish GpCode for macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [package.json]
+
+permissions:
+  contents: read
+concurrency:
+  group: gpcode-mac-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'meliherdem06/GpCode' && github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 100
+    environment: mac-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Skip versions already tagged
+        id: check
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tags=$(git ls-remote --tags origin "refs/tags/v$version")
+          if [[ -z "$tags" ]]; then
+            echo 'publish=true' >> "$GITHUB_OUTPUT"
+          else
+            echo "v$version already tagged"
+          fi
+      - name: Install dependencies
+        if: steps.check.outputs.publish == 'true'
+        run: npm ci
+      - name: Prepare temporary signing keychain
+        if: steps.check.outputs.publish == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${CERTIFICATE:?Run bash mac/setup-release.sh on your signing Mac first}"
+          : "${CERT_PASSWORD:?}" "${APPLE_ID:?}" "${APPLE_TEAM_ID:?}" "${APPLE_APP_PASSWORD:?}"
+          keychain="$RUNNER_TEMP/gpcode.keychain-db"
+          cert="$RUNNER_TEMP/gpcode.p12"
+          trap 'rm -f "$cert"' EXIT
+          umask 077
+          printf '%s' "$CERTIFICATE" | base64 -D > "$cert"
+          password=$(openssl rand -hex 32)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$cert" -P "$CERT_PASSWORD" -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+          security default-keychain -d user -s "$keychain"
+          xcrun notarytool store-credentials GpCode --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD"
+      - name: Test, build, sign and notarize both architectures
+        if: steps.check.outputs.publish == 'true'
+        run: npm run release:mac
+      - name: Remove temporary signing keychain
+        if: always()
+        run: |
+          keychain="$RUNNER_TEMP/gpcode.keychain-db"
+          if [[ -f "$keychain" ]]; then
+            security default-keychain -d user -s "$HOME/Library/Keychains/login.keychain-db"
+            security delete-keychain "$keychain"
+          fi
+      - name: Publish signed installers and update feeds
+        if: steps.check.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npm run publish:mac

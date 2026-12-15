@@ -1,4 +1,20 @@
-# GpCode’u kendi Mac’inde imzalama
+# GpCode macOS yayını
+
+## GitHub üzerinden otomatik yayın
+
+Bir kez, imzalama sertifikasının bulunduğu Mac’te Anahtar Zinciri Erişimi → Sertifikalarım bölümünden önceki sürümde kullandığın **Developer ID Application** kimliğini özel anahtarıyla birlikte parolalı bir `.p12` dosyasına aktar. Dosyayı proje klasörünün dışında tut. Apple hesabında bir uygulamaya özgü parola oluştur. GitHub CLI’da depo yöneticisi olarak oturum açıp güncel proje klasöründe çalıştır.
+
+```sh
+bash mac/setup-release.sh
+```
+
+Betik, sertifikayı, parolasını, Apple hesabı e-postasını, Team ID’yi ve uygulamaya özgü parolayı GitHub’ın yalnızca main dalına açık `mac-release` ortamına şifreli sırlar olarak kaydeder ve ilk yayını başlatır. Bu dalda çalışan iş akışları imzalama yetkisini kullanabildiği için main dalına yazma erişimini güvendiğin kişilerle sınırla.
+
+Sonraki sürümlerde `npm version patch --no-git-tag-version` ile sürümü yükseltip package.json ve package-lock.json değişikliklerini main dalına gönder. GitHub otomatik olarak testleri, derlemeyi, imzalamayı, Apple noter onayını ve yayını çalıştırır. Geçici anahtar zinciri iş sonunda silinir. Sertifika veya parola yenilendiğinde kurulumu tekrarla.
+
+Yayını izlemek veya henüz etiketlenmemiş sürümü tekrar başlatmak için [GitHub Actions → Publish GpCode for macOS](https://github.com/meliherdem06/GpCode/actions/workflows/release-mac.yml) sayfasında **Run workflow → main** seç.
+
+## Yerel yayın
 
 Önceden imza ve noter hesabını kurduysan temiz ve güncel main dalında `npm ci && npm run ship:mac` çalıştır. Bu komut iki mimariyi test, paketleme, imza ve noter kontrollerinden sonra GitHub Releases üzerinde herkese açık olarak yayımlar.
 
