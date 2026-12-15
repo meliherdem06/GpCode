@@ -8,7 +8,9 @@ const readline = require("node:readline");
 function windows(result) {
   const all = result.rateLimitsByLimitId;
   const limits =
-    all && Object.keys(all).length ? Object.values(all) : [result.rateLimits];
+    all && Object.keys(all).length
+      ? Object.entries(all).map(([id, limit]) => limit && ({ ...limit, limitId: limit.limitId || id }))
+      : [result.rateLimits];
   return limits.filter(Boolean).flatMap((l) =>
     ["primary", "secondary", "individualLimit"].flatMap((k) => {
       const w = l[k];
@@ -19,6 +21,8 @@ function windows(result) {
       if (!Number.isFinite(n)) return [];
       return [
         {
+          id: k === "individualLimit" ? "individual" : k,
+          bucket: l.limitId || "codex",
           name: l.limitName || l.limitId || "Codex",
           minutes: w.windowDurationMins,
           remaining: Math.max(0, Math.min(100, n)),
@@ -332,6 +336,8 @@ class Client {
       connected: true,
       signingIn: false,
       status: account.email || account.type,
+      quotaEmail: account.email,
+      checked: null,
       loadingModels: true,
     });
     await Promise.all([

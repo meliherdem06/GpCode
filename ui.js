@@ -1,6 +1,7 @@
 const $ = (s) => document.querySelector(s),
   form = $("form");
 let current, editing, state;
+gp.quota(showQuota);
 function openForm(p) {
   editing = p?.id;
   HTMLFormElement.prototype.reset.call(form);

@@ -136,6 +136,48 @@ function home(id) {
   if (!/^[0-9a-f-]{36}$/.test(id)) throw Error("id");
   return path.join(app.getPath("userData"), "codex", id);
 }
+const { quotaAction } = require("./quota");
+const quotaMemory = new Map();
+let quotaScheduled = false;
+function scheduleQuota() {
+  if (quotaScheduled) return;
+  quotaScheduled = true;
+  queueMicrotask(() => {
+    quotaScheduled = false;
+    if (!mode || !project || !win || win.isDestroyed() || link || starting) return;
+    const current = clients.get(active);
+    if (!current || current !== project.active || current.device) return;
+    const model = current.state.model;
+    const accounts = profiles.flatMap(p => {
+      const c = clients.get(p.id);
+      if (!p.enabled || p.provider || !c || c.dead || c.folder !== project.folder) return [];
+      const s = c.state;
+      if (!s.connected || !s.quotaEmail || s.loadingModels) return [];
+      return [{
+        id: p.id, label: p.label, email: s.quotaEmail, checked: s.checked,
+        windows: s.limits.filter(w => w.bucket === "codex"),
+        ready: !s.busy && !s.plan && !c.device && !s.queue.length &&
+          !s.jobs.some(job => job.status === "running") &&
+          s.models.some(m => m.id === model),
+      }];
+    });
+    const action = quotaAction(accounts, active, model,
+      blocked() || current.state.plan, quotaMemory);
+    if (!action) return;
+    if (action.target) {
+      try {
+        select(action.target);
+        if (active !== action.target || project.active !== clients.get(active))
+          throw Error("Account unavailable");
+        clients.get(active).choose(model);
+      } catch {
+        win.webContents.send("quota", "Kota bitti. Hesap değiştirilemedi. Hesapları kontrol et.");
+        return;
+      }
+    }
+    win.webContents.send("quota", action.message);
+  });
+}
 function connect(id) {
   let c = clients.get(id);
   if (!c || c.dead) {
@@ -154,7 +196,10 @@ function connect(id) {
     c = new Client(
       home(id),
       (state) => {
-        if (clients.get(id) === c) attach(id, c);
+        if (clients.get(id) === c) {
+          attach(id, c);
+          scheduleQuota();
+        }
         if (clients.get(id) === c && !win.isDestroyed())
           win.webContents.send("codex", id, state);
       },
@@ -263,6 +308,7 @@ function select(id) {
       save(profiles.map((x) => (x.id === id ? { ...x, enabled: true } : x)));
     const client = connect(id);
     attach(id, client);
+    scheduleQuota();
     win.webContents.focus();
   } else {
     const web = views.get(id).webContents;

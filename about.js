@@ -12,13 +12,13 @@ const links = {
   licenses: `${site}licenses/`,
 };
 const attribution =
-  "GpCode bağımsız bir projedir. Apple Silicon çalışma alanı, MIT lisanslı T3 Code kaynak kodunu içerir. GpCode’un T3 Tools, OpenAI veya Anthropic ile resmî bir bağlantısı yoktur.";
+  "GpCode, Melih Erdem tarafından geliştirilen bağımsız bir kodlama uygulamasıdır. Kullanılan açık kaynak bileşenleri ve katkı sahiplerini lisans bildirimlerinde bulabilirsin.";
 
 function configureAbout(app) {
   app.setAboutPanelOptions({
     applicationName: "GpCode",
     applicationVersion: app.getVersion(),
-    copyright: "MIT © 2026 GpCode contributors · T3 Tools Inc.",
+    copyright: "MIT © 2026 GpCode",
     credits: attribution,
     website: links.site,
   });

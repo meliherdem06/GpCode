@@ -107,7 +107,10 @@ function patchClient(client) {
         "Product usage analytics for the bundled workspace are disabled. For details, see the",
       )
       .replaceAll("T3 Code (Beta)", "GpCode")
-      .replaceAll("T3 Code", "GpCode");
+      .replaceAll("T3 Code", "GpCode")
+      .replaceAll("https://t3.codes/download", links.releases)
+      .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
+      .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
     if (src.includes("https://t3.codes/privacy-policy")) {
       src = src.replaceAll("https://t3.codes/privacy-policy", links.privacy);
       privacy = true;
@@ -161,6 +164,7 @@ function patchClient(client) {
  </script>`,
       );
     if (file.startsWith("assets/ChatView-")) {
+      src = require("./quota.cjs").patchQuota(src);
       // useRightPanelActions, in the pinned upstream client. Reuse the normal
       // command, only for local Xcode workspaces, once per thread per launch.
       const anchor = "ne=t[30];let re=oi(ne),G;";
@@ -290,11 +294,21 @@ function patchClient(client) {
         .replace(ready, "let O=E,M;gpSelect.current=O;t[62]");
       hooked = true;
     }
+    if (file.endsWith(".js")) src = require("./branding.cjs").brand(src);
+    // Provider diagnostics also arrive at runtime from the bundled server.
+    // Only transform display fields, never a chat message or a user file.
+    if (file.startsWith("assets/ProviderModelPicker-")) {
+      const diagnostic = "return e.compatibilityAdvisory.message;if(e.message)return e.message;";
+      if (!src.includes(diagnostic)) throw Error("Provider diagnostics changed");
+      src = src.replace(diagnostic,
+        'return e.compatibilityAdvisory.message.replaceAll("T3 Code","GpCode");if(e.message)return e.message.replaceAll("T3 Code","GpCode");');
+    }
+    if (file.startsWith("assets/welcome-"))
+      src = src.replaceAll("compatibilityAdvisory?.message??", 'compatibilityAdvisory?.message?.replaceAll("T3 Code","GpCode")??');
     if (src !== original) fs.writeFileSync(full, src);
   }
   if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
   if (!about || !privacy) throw Error("GpCode About integration is missing");
-  // Write after the upstream branding pass so that the attribution stays literal.
   const info = { attribution, links, version: appVersion };
   fs.writeFileSync(
     path.join(assets, "gpcode-about-info.js"),
