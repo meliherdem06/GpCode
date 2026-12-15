@@ -424,6 +424,7 @@ async function command(event, op, data) {
         throw Error("Önce uzak bağlantıyı kapat ve yanıtın bitmesini bekle");
       const d = workspace.selected(p.id, data.index);
       if (!d?.on) throw Error("Açık bir cihaz seç");
+      if (d.kind === "ios") return c.setDevice(d);
       if (
         dialog.showMessageBoxSync(win, {
           message: d.label + " için bir yanıtlık cihaz erişimi verilsin mi?",
@@ -442,7 +443,23 @@ async function command(event, op, data) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         return workspace.work(win, { ...p, id: p.folder }, dir, data);
       }
-      return workspace.work(win, p, home(p.id), data);
+      const result = await workspace.work(win, p, home(p.id), data);
+      if (
+        data.kind === "device" &&
+        p.id === active &&
+        !p.provider &&
+        !link &&
+        !starting
+      ) {
+        const d = workspace.selected(p.id, data.index),
+          c = clients.get(p.id);
+        if (d?.kind === "ios" && c && !c.state.plan && !c.state.busy) {
+          if (data.op === "boot" && d.on) c.setDevice(d);
+          if (data.op === "shutdown" && !d.on && c.device?.id === d.id)
+            c.setDevice(null);
+        }
+      }
+      return result;
     }
     if (op === "folder") {
       if (
@@ -656,6 +673,21 @@ app.whenReady().then(() => {
   const initial = profiles.find((p) => p.id === last) || profiles[0];
   active = initial?.id;
   const folder = initial?.folder;
+  if (
+    process.platform === "darwin" &&
+    process.arch === "arm64" &&
+    app.isPackaged &&
+    !process.argv.includes("--gp-archive")
+  ) {
+    return require("./workbench").launch({
+      base: path.join(app.getPath("userData"), "workbench"),
+      resources: process.resourcesPath,
+      folder,
+      profiles: [...profiles].sort(
+        (a, b) => Number(b.id === active) - Number(a.id === active),
+      ),
+    });
+  }
   project = new Project(app.getPath("userData"), folder);
   profiles = profiles.map((x) => ({ ...x, folder }));
   app.setName?.("GpCode");
@@ -686,6 +718,22 @@ app.whenReady().then(() => {
     Menu.buildFromTemplate([
       { role: "appMenu" },
       { role: "editMenu" },
+      ...(process.argv.includes("--gp-archive")
+        ? [
+            {
+              label: "GpCode",
+              submenu: [
+                {
+                  label: "Çalışma alanına dön",
+                  click: () => {
+                    app.relaunch({ args: [] });
+                    app.quit();
+                  },
+                },
+              ],
+            },
+          ]
+        : []),
       {
         label: "Hesaplar",
         submenu: Array.from({ length: 9 }, (_, i) => ({

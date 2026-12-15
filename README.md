@@ -6,7 +6,17 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 [Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
 
-## Atölye · 0.8.2 kaynak sürümü
+## GpCode 0.9.0 · Apple Silicon
+
+GpCode, [T3 Code 0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) tabanlı bağımsız bir uygulamadır. T3 Tools ile bağlantısı yoktur. İstemci ve yerel sunucu [MIT lisansıyla](LICENSE-T3-Code) dağıtılır.
+
+Bir proje açın ve sağ panelden **Device** seçin. İlk sekme uygun bir yerel iPhone’a otomatik bağlanır. Diğer cihazlar için **+ → Device** kullanın. Önizleme sağda açılır. Xcode ve kurulu bir iOS runtime gerekir. Node, Expo Device Hub ve agent-device pakete dahildir. İlk dokunmada XCTest yardımcısının derlenmesi birkaç dakika sürebilir.
+
+**İzinler** — Yeni çalışma alanında cihaz desteği ve ajanların cihaz erişimi açıktır. Ajanlar cihaz ekranını görebilir ve kontrol edebilir. Settings → Devices bölümünde kapatabilirsiniz. Yeni sohbetlerde T3 Code’un varsayılanı Full access’tir. Komutlar ve dosya değişiklikleri ek onay olmadan çalışabilir. Model menüsünden Permissions seçerek değiştirebilirsiniz. macOS ve Xcode sistem izinleri geçerlidir.
+
+**Geçiş** — İlk kurulumda mevcut ChatGPT giriş dosyaları bu Mac’te ayrı hesap klasörlerine kopyalanır. Oturum yenilemek için Settings → Providers kullanın. Eski sohbetler ve API profilleri GpCode → Önceki sohbetler ve hesaplar menüsünde kalır. Yeni sohbetler ayrı bir veritabanında tutulur. Intel Mac’te önceki Atölye arayüzü kullanılır.
+
+## Önceki sohbetler ve Intel Mac · Atölye
 
 Yanıtlar ChatGPT, Claude ve Gemini’de geldikçe görünür. Beklerken **Düşünülüyor…** yazar. Codex işlem bilgisi gönderdiğinde komut, dosya veya araç durumu gösterilir. Geçmişi okumak için yukarı kaydırınca sohbet yerinde kalır.
 
@@ -45,8 +55,8 @@ Teknik referanslar [Codex App Server](https://developers.openai.com/codex/app-se
 
 ### Cihaz gereksinimleri
 
-- **Cihaz** panelinde bir iPhone seçin. Kapalı cihaz otomatik başlar. İlk cihaz zaten seçiliyse **Başlat** düğmesine tıklayın. Açık cihazı yeniden göstermek için **Simulator’ı aç** düğmesini kullanın. Önizleme kendiliğinden gelir. Xcode ve bir iOS runtime gerekir. Kurulum için Xcode → Settings → Components bölümünü kullanın.
-- iOS başlatma, önizleme bağlantısı ve kapatma için [T3 Code](https://github.com/pingdotgg/t3code/blob/6de65bc95a3fbf3c2d0cb762ab6ea70e74bb3e6d/apps/server/src/device/DeviceHubOperations.ts) akışı ve Expo Device Hub 0.26.1 kullanılır. GpCode istekleri yerel bir yardımcı işlemde çalıştırır. Expo’nun yerel görüntü modülü ARM64 içindir. Intel Mac’te ve bu modül çalışmadığında ekran görüntüsünü Xcode sağlar. idb kurulu değilse dokunma işlemleri için Apple Simulator penceresini kullanın.
+- **Cihaz** panelinde bir iPhone seçin. Kapalı cihaz otomatik başlar. İlk cihaz zaten seçiliyse **Başlat** düğmesine tıklayın. Açık cihazı yeniden göstermek için **Yeniden bağlan** düğmesini kullanın. Önizleme kendiliğinden gelir. Xcode ve bir iOS runtime gerekir. Kurulum için Xcode → Settings → Components bölümünü kullanın.
+- iOS başlatma, önizleme bağlantısı ve kapatma için [T3 Code](https://github.com/pingdotgg/t3code/blob/6de65bc95a3fbf3c2d0cb762ab6ea70e74bb3e6d/apps/server/src/device/DeviceHubOperations.ts) akışı ve Expo Device Hub 0.26.1 kullanılır. GpCode istekleri yerel bir yardımcı işlemde çalıştırır. Expo’nun yerel görüntü modülü ARM64 içindir. Intel Mac’te ve bu modül çalışmadığında ekran görüntüsünü Xcode sağlar.
 - Android için Android Studio'da bir AVD oluşturun. SDK Platform-Tools ve Android Emulator kurun. Varsayılan konum `~/Library/Android/sdk`. Alternatif olarak ANDROID_HOME veya ANDROID_SDK_ROOT ayarlayın. Önizlemede tıklama, sürükleme, geri, ana ekran ve son uygulamalar desteklenir.
 
 ### Terminalden kullanım
@@ -85,7 +95,7 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 **Cihaz** panelinde açık bir test cihazı seçin. **Codex’e cihaz izni ver** ile bir yanıt boyunca erişimi onaylayın. Örneğin “Ekranı incele, Ayarlar sekmesine dokun ve sonucu kontrol et” yazın. Tek yanıt birden çok araç çağrısı içerebilir. Ekran görüntüleri OpenAI’a gönderilebilir. Gerçek kullanıcı verisi içeren cihaz kullanmayın. İzni panelden geri alabilirsiniz. İzin, yanıt bittiğinde ya da sohbet veya profil değişince kapanır.
 
 - Android Emulator için adb ile ekran, dokunma, kaydırma, ana ekran, geri ve son uygulamalar desteklenir.
-- iOS Simulator için Xcode ile ekran ve tema değişimi desteklenir. Codex ile dokunma ve kaydırma için ayrıca Facebook idb ve çalışan idb_companion gerekir. idb komutu PATH üzerinde olmalıdır. iOS koordinatları point cinsindendir.
+- iOS Simulator için Xcode ile ekran ve tema değişimi desteklenir. Dokunma ve kaydırma için paketlenmiş agent-device kullanılır. iOS koordinatları point cinsindendir.
 - Codex’in deneysel dinamik araç desteği kullanılır. Eski CLI sürümlerini güncelleyin. Bu izin yalnızca GpCode cihaz aracını sınırlar. Kullanıcı terminali ve Codex’in kabuk araçları kendi işletim sistemi izinleriyle çalışır.
 
 ## GpCode 0.5 · GPT çalışma araçları
@@ -107,7 +117,7 @@ Eşlenen istemci seçili profilin aktif projesindeki bütün sohbetleri okuyabil
 - Dosyalar panelinde bir metin dosyası açın. Ace editörü sözdizimi renklendirme, arama, çoklu imleç ve geri alma sağlar. Değişiklikleri ⌘S ile kaydedin. Kaydedilmemiş editör metinleri yalnızca bellekte kalır. Dosya dışarıdan değiştiğinde kayıt reddedilir.
 - **Satırları incele** ile Git takibindeki normal UTF-8 dosyalarda çalışma kopyasını Git indeksine göre inceleyin. Satır değiştirmek için silinen ve eklenen satırları birlikte seçin. **Seçimi hazırla** yalnızca seçilen değişiklikleri indekse ekler. **Seçimi geri al** onayla seçili değişiklikleri çalışma kopyasından kaldırır. Dosya boyutu sınırı 512 KB. Git paneli son 100 commit ve dal karşılaştırmasını destekler.
 - Terminalde **Böl** ikinci bir kabuk açar. Web panelinde HTTP veya HTTPS adresi açabilir, sayfada arayabilir, DevTools kullanabilir ve önizleme görüntüsünü mesaja ekleyebilirsiniz. Tarayıcı profilleri hesaplar arasında ayrılır.
-- Cihaz panelinde ADB ile yetkilendirilmiş fiziksel Android cihazlar onaydan sonra görüntülenebilir. Yalnızca kendi test cihazlarınızı kullanın. iOS dokunma ve kaydırma için idb ile doğru ekran ölçeği gerekir.
+- Cihaz panelinde ADB ile yetkilendirilmiş fiziksel Android cihazlar onaydan sonra görüntülenebilir. Yalnızca kendi test cihazlarınızı kullanın. iOS dokunma ve kaydırma için doğru ekran ölçeği gerekir.
 - **Dikte** ve güncelleme ayarları sol kenar çubuğundadır. Görünüm menüsünden üç tema ve yazı boyutu seçebilirsiniz.
 
 ## GpCode 0.6 · Sesli dikte

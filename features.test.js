@@ -73,10 +73,7 @@ test("device calls only for authorized turn, validated tap and swipe", async () 
   await execute(android, { action: "tap", points: [12, 34] }, collect);
   assert.equal(calls[0][1], "gesture");
   await execute(ios, { action: "swipe", points: [1, 2, 3, 4] }, null, collect);
-  assert.deepEqual(calls[1], [
-    "idb",
-    ["ui", "swipe", "1", "2", "3", "4", "--udid", "ios-id"],
-  ]);
+  assert.deepEqual(calls[1], [ios, "swipe", [1, 2, 3, 4]]);
   await assert.rejects(
     execute(android, { action: "tap", points: [0, -1] }, collect),
   );

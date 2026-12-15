@@ -55,23 +55,8 @@ function simulator(
   async function start(d) {
     const root = await dir(),
       id = d.id;
-    const app = path.join(root, "Applications/Simulator.app");
     const call = (op) => request(op, d, root);
     if (!d.on) await call("boot").catch(() => {}); // bootstatus -b also recovers an interrupted or concurrent boot.
-    const open = run("/usr/bin/open", [app, "--args", "-CurrentDeviceUDID", id])
-      .catch(() =>
-        run("/usr/bin/open", [
-          "-b",
-          "com.apple.iphonesimulator",
-          "--args",
-          "-CurrentDeviceUDID",
-          id,
-        ]),
-      )
-      .then(
-        () => true,
-        () => false,
-      );
     try {
       await sim(["bootstatus", id, "-b"], { timeout: 180000 });
     } catch (e) {
@@ -91,12 +76,7 @@ function simulator(
       attached.delete(id);
     }
     d.on = true;
-    const visible = await open;
-    return {
-      warning: visible
-        ? ""
-        : "Simulator penceresi açılamadı. Cihazı GpCode önizlemesinden kullanabilirsin.",
-    };
+    return { warning: "" };
   }
   async function control(d, op) {
     const id = d.id;

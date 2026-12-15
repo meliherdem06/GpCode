@@ -112,6 +112,7 @@ async function control(d, op, data) {
   const android = (...args) => run(adb, ["-s", id, ...args]);
   if (d.physical && op === "shutdown")
     throw Error("Fiziksel cihaz kapatılamaz");
+  if (ios && op === "shutdown") require("./ios-input").forget(id);
   if (ios && ["shutdown", "screen", "dark", "light"].includes(op))
     return iosHost.control(d, op);
   if (op === "shutdown") return android("emu", "kill");
@@ -130,8 +131,7 @@ async function control(d, op, data) {
       points: data.points.map((n) => Math.round(n / scale)),
     });
   }
-  if (ios && op === "home")
-    return run("idb", ["ui", "button", "HOME", "--udid", id]);
+  if (ios && op === "home") return require("./ios-input").input(d, "home");
   if (!ios) {
     if (["home", "back", "recents"].includes(op))
       return android(

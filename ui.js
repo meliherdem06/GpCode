@@ -134,7 +134,7 @@ function display() {
     (s.handoff
       ? "Devam edersen önceki sohbet metni için paylaşım onayı istenir."
       : "") ||
-    (s.device ? "Cihaz izni açık · " + s.device + " · tek yanıt" : "");
+    (s.device ? "Bağlı cihaz · " + s.device : "");
   $("#arm").textContent = s.device
     ? "Cihaz iznini kaldır"
     : "Codex’e cihaz izni ver";

@@ -1,0 +1,178 @@
+// MIT-licensed T3 Code 0.1.16 server and web client, pinned together.
+// Keep all UI changes narrow and fail the build if upstream markup changes.
+const fs = require("node:fs"),
+  path = require("node:path"),
+  crypto = require("node:crypto");
+const { execFileSync: exec } = require("node:child_process");
+const cache = path.resolve(__dirname, "../.native");
+function verify(file, algorithm, expected) {
+  const digest = crypto
+    .createHash(algorithm)
+    .update(fs.readFileSync(file))
+    .digest(algorithm === "sha256" ? "hex" : "base64");
+  if (digest !== expected) throw Error("Paket doğrulanamadı: " + file);
+}
+function patchClient(client) {
+  const assets = path.join(client, "assets");
+  const png = path.resolve(__dirname, "../mobile/gpcode.png");
+  for (const file of fs.readdirSync(client))
+    if (file.endsWith(".png")) fs.copyFileSync(png, path.join(client, file));
+  fs.copyFileSync(
+    png,
+    path.join(assets, "t3-black-web-apple-touch-180-CkNIZSlO.png"),
+  );
+  const favicon = fs.readFileSync(png),
+    header = Buffer.alloc(22);
+  header.writeUInt16LE(1, 2);
+  header.writeUInt16LE(1, 4);
+  header.writeUInt16LE(1, 10);
+  header.writeUInt16LE(32, 12);
+  header.writeUInt32LE(favicon.length, 14);
+  header.writeUInt32LE(22, 18);
+  fs.writeFileSync(
+    path.join(client, "favicon.ico"),
+    Buffer.concat([header, favicon]),
+  );
+  let hooked = false;
+  for (const file of [
+    "index.html",
+    "manifest.webmanifest",
+    ...fs
+      .readdirSync(assets)
+      .filter((f) => f.endsWith(".js"))
+      .map((f) => "assets/" + f),
+  ]) {
+    const full = path.join(client, file);
+    const original = fs.readFileSync(full, "utf8");
+    let src = original
+      .replaceAll("T3 Code (Beta)", "GpCode")
+      .replaceAll("T3 Code", "GpCode");
+    if (file.startsWith("assets/main-")) {
+      src = src.replace(
+        'r=(0,Q.jsx)(K_,{"aria-label":`T3`,className:`h-[1cap] w-auto shrink-0`})',
+        "r=(0,Q.jsx)(`img`,{src:`/apple-touch-icon.png`,alt:``,className:`h-[1cap] w-auto shrink-0`})",
+      );
+    }
+    if (file.startsWith("assets/ServerUpdateAction-"))
+      src = src.replace(
+        "(0,Z.jsx)(u4,{className:`h-3 w-auto shrink-0 text-foreground`",
+        "(0,Z.jsx)(`img`,{src:`/apple-touch-icon.png`,className:`h-3 w-auto shrink-0 text-foreground`",
+      );
+    if (
+      file.startsWith("assets/main-") ||
+      file.startsWith("assets/ServerUpdateAction-")
+    )
+      src = src.replaceAll("children:`Code`", "children:`GpCode`");
+    if (file === "index.html")
+      src = src.replace(
+        "<head>",
+        `<head><script>
+ try{const k="t3code:client-settings:v1",s=JSON.parse(localStorage.getItem(k)||"{}");
+ if(s.onboardingCompletedAt===undefined)s.onboardingCompletedAt=new Date().toISOString();
+ if(s.browserAutoShowFloatingPreview===undefined)s.browserAutoShowFloatingPreview=false;
+ localStorage.setItem(k,JSON.stringify(s))}catch{}
+ </script>`,
+      );
+    if (file.startsWith("assets/DevicePanel-")) {
+      // Hooks belong before the React compiler's memoized block. Use the same
+      // selection handler as Start/Open, so the session is scoped to this thread.
+      const anchor = "let X=Y,ye,Se,Ce,Te,Ee,De,Oe;";
+      const ready = "let O=E,M;t[62]";
+      if (
+        !src.includes(anchor) ||
+        !src.includes(ready) ||
+        !src.includes("Tt(e)===t")
+      )
+        throw Error("DevicePanel değişti");
+      src = src
+        .replace(
+          anchor,
+          anchor +
+            `
+ const gpSelect=Z.useRef(null),gpAttempt=Z.useRef(null);
+ Z.useEffect(()=>{
+ if(!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||C||w||!gpSelect.current)return;
+ const key=b+":"+e.surface.id;
+ if(gpAttempt.current===key||a.sessions.some(x=>x.threadId===r)||a.bootingDevices?.some(x=>x.threadId===r))return;
+ const ios=a.devices.filter(d=>d.platform==="ios"&&!d.physical&&d.supported!==false&&a.hosts.some(h=>h.id===d.hostId&&h.kind==="local"));
+ const phone=ios.find(d=>d.booted&&/iphone/i.test(d.name))||ios.find(d=>d.booted)||ios.find(d=>/iphone/i.test(d.name))||ios[0];
+ if(!phone)return;
+ gpAttempt.current=key;void gpSelect.current(Tt(phone));
+ },[a,b,r,e.visible,e.surface,o,q,C,w]);
+ `,
+        )
+        .replace(ready, "let O=E,M;gpSelect.current=O;t[62]");
+      hooked = true;
+    }
+    if (src !== original) fs.writeFileSync(full, src);
+  }
+  if (!hooked) throw Error("DevicePanel bulunamadı");
+}
+function bundle(resources, arch) {
+  fs.mkdirSync(cache, { recursive: true });
+  const pkg = arch === "arm64" ? "node-bin-darwin-arm64" : "node-darwin-x64";
+  const node = path.join(cache, pkg + "-24.22.3.tgz");
+  if (!fs.existsSync(node))
+    exec("npm", ["pack", "--silent", "--ignore-scripts", pkg + "@24.22.3"], {
+      cwd: cache,
+    });
+  verify(
+    node,
+    "sha512",
+    arch === "arm64"
+      ? "tjsyoDGM6Y6egt+h/tWxm53rQpAjCqiIDce/3YxdEgAQXlZDiO3uqVAT7G8f4k6lMVrso5+bh5PQ1phZFzuPZA=="
+      : "nJFvm006dr8PGP/UuwG5wE0BLfbE+MapoxoKCVHIW2varV4N1SJ9S8lbxjaqwjQFUx0DJM5itZUxKjRUgO9lVA==",
+  );
+  const runtime = path.join(resources, "runtime");
+  fs.mkdirSync(runtime, { recursive: true });
+  exec("tar", [
+    "-xzf",
+    node,
+    "-C",
+    runtime,
+    "--strip-components",
+    "1",
+    "package/LICENSE",
+    "package/bin/node",
+  ]);
+  if (arch !== "arm64") return;
+  const name = "t3-0.1.16-darwin-arm64.tar.gz",
+    file = path.join(cache, name);
+  if (!fs.existsSync(file)) {
+    const tmp = file + "." + process.pid;
+    exec(
+      "curl",
+      [
+        "-fLsS",
+        "--retry",
+        "3",
+        "--proto",
+        "=https",
+        "https://github.com/pingdotgg/t3code/releases/download/v0.1.16/" + name,
+        "-o",
+        tmp,
+      ],
+      { stdio: "inherit" },
+    );
+    verify(
+      tmp,
+      "sha256",
+      "a9cb55a39c98e7d135e966edccc222a08c7ddba23c950e6730a3e045efd714b1",
+    );
+    fs.renameSync(tmp, file);
+  }
+  verify(
+    file,
+    "sha256",
+    "a9cb55a39c98e7d135e966edccc222a08c7ddba23c950e6730a3e045efd714b1",
+  );
+  const dest = path.join(resources, "workbench");
+  fs.mkdirSync(dest, { recursive: true });
+  exec("tar", ["-xzf", file, "-C", dest, "--strip-components", "1"]);
+  fs.copyFileSync(
+    path.resolve(__dirname, "../LICENSE-T3-Code"),
+    path.join(dest, "LICENSE"),
+  );
+  patchClient(path.join(dest, "client"));
+}
+module.exports = { bundle, patchClient };

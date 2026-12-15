@@ -77,7 +77,7 @@ function openPanel(b) {
   if (panel === "web") browserAction("open");
 
   if (panel === "git") git("status");
-  if (panel === "device") device("list");
+  if (panel === "device") device("list", { auto: true });
 }
 for (const b of document.querySelectorAll("[data-open]"))
   b.onclick = () => openPanel(b);
@@ -204,7 +204,7 @@ function deviceButtons(busy = false) {
   $("[data-device=shutdown]").disabled = busy || !d?.on || !!d.physical;
   const launch = $("[data-device=boot]");
   launch.disabled = busy || !d || (d.kind !== "ios" && d.on);
-  launch.textContent = d?.kind === "ios" && d.on ? "Simulator’ı aç" : "Başlat";
+  launch.textContent = d?.kind === "ios" && d.on ? "Yeniden bağlan" : "Başlat";
   $("#capture").disabled = $("#arm").disabled = busy || !d?.on;
 }
 function preview() {
@@ -275,6 +275,12 @@ async function device(op, extra = {}) {
         (d.kind === "ios" ? d.id === prev.id : d.label === prev.label),
     );
     if (selected >= 0) selector.selectedIndex = selected;
+    if (extra.auto) {
+      const phone = devices.findIndex((d) => d.kind === "ios" && d.on);
+      if (selected < 0 && phone >= 0) selector.selectedIndex = phone;
+      if (devices[selector.selectedIndex]?.kind === "ios")
+        return device("boot");
+    }
     $("#warnings").textContent =
       result.warnings.join(" · ") ||
       (!devices.length ? "Xcode veya Android Studio’da cihaz oluştur." : "");
@@ -299,7 +305,7 @@ async function device(op, extra = {}) {
 selector.onchange = () => {
   const d = devices[selector.selectedIndex];
   preview();
-  if (d?.kind === "ios" && !d.on) device("boot");
+  if (d?.kind === "ios") device("boot");
 };
 for (const b of document.querySelectorAll("[data-device]"))
   b.onclick = () => device(b.dataset.device);

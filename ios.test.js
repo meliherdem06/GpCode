@@ -36,16 +36,7 @@ test("deduplicates boot, waits for the selected UDID, reopens and attaches the p
     calls = [];
   const host = simulator(
     async (file, args, opts) => {
-      if (file === "/usr/bin/open") {
-        assert.deepEqual(args, [
-          root + "/Applications/Simulator.app",
-          "--args",
-          "-CurrentDeviceUDID",
-          d.id,
-        ]);
-        calls.push("open");
-        return;
-      }
+      assert.equal(file, "/usr/bin/xcrun");
       assert.deepEqual(args, ["simctl", "bootstatus", d.id, "-b"]);
       assert.equal(opts.env.DEVELOPER_DIR, root);
       assert.equal(opts.timeout, 180000);
@@ -62,17 +53,11 @@ test("deduplicates boot, waits for the selected UDID, reopens and attaches the p
     },
   );
   await Promise.all([host.control(d, "boot"), host.control(d, "boot")]);
-  assert.deepEqual(calls, ["boot", "open", "ready", "attach"]);
+  assert.deepEqual(calls, ["boot", "ready", "attach"]);
   await host.control(d, "boot");
   assert.equal(await host.control(d, "screen"), "frame");
   await host.control(d, "shutdown");
-  assert.deepEqual(calls.slice(4), [
-    "open",
-    "ready",
-    "attach",
-    "screen",
-    "shutdown",
-  ]);
+  assert.deepEqual(calls.slice(3), ["ready", "attach", "screen", "shutdown"]);
   assert.equal(d.on, false);
 });
 test("missing Launch Services entry and failed helper still allow in-app preview", async () => {
@@ -93,7 +78,7 @@ test("missing Launch Services entry and failed helper still allow in-app preview
     },
   );
   const r = await host.control(d, "boot");
-  assert.match(r.warning, /önizleme/);
+  assert.equal(r.warning, "");
   assert.match(await host.control(d, "screen"), /^data:image\/png/);
   assert.ok(calls.includes("bootstatus"));
 });

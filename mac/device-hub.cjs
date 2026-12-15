@@ -22,6 +22,9 @@ module.exports = function bundle(dest, arch) {
   const files = [
     "LICENSE",
     "dist/server/index.mjs",
+    "dist/server/cli.mjs",
+    "vendor/serve-sim/dist/serve-sim.js",
+    "vendor/serve-sim/dist/simax",
     "vendor/serve-emu/LICENSE",
     "vendor/serve-emu/dist",
     "vendor/serve-sim/LICENSE",

@@ -1,6 +1,6 @@
 {
   "name": "gpcode",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -26,6 +26,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "ace-builds": "^1.45.2",
+    "agent-device": "0.22.0",
     "diff": "^9.0.0",
     "mediabunny": "1.55.3",
     "node-pty": "^1.1.0",

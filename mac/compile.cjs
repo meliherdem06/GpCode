@@ -50,6 +50,7 @@ if (process.platform === "darwin") {
         "Contents",
       );
       require("./tools.cjs")(arch, path.join(contents, "Resources/codex"));
+      require("./workbench.cjs").bundle(path.join(contents, "Resources"), arch);
       require("./device-hub.cjs")(
         path.join(contents, "Resources/app/device-hub"),
         arch,

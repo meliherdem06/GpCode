@@ -1,0 +1,55 @@
+const { test } = require("node:test"),
+  assert = require("node:assert/strict"),
+  fs = require("node:fs"),
+  os = require("node:os"),
+  path = require("node:path");
+const { prepare } = require("./workbench");
+test("device setup persists opt-out and imports separate logins without linking existing history", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gp engine "));
+  t.after(() => fs.rmSync(tmp, { force: true, recursive: true }));
+  const base = path.join(tmp, "workbench");
+  for (const dir of ["app/node_modules/agent-device", "app/device-hub"]) {
+    fs.mkdirSync(path.join(tmp, dir), { recursive: true });
+    fs.writeFileSync(path.join(tmp, dir, "package.json"), "{}");
+  }
+  const profiles = ["a", "b"].map((x) => ({ id: x.repeat(36), label: x }));
+  for (const p of profiles) {
+    const d = path.join(tmp, "codex", p.id);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "auth.json"), p.label);
+  }
+  prepare(base, tmp, profiles);
+  const file = path.join(base, "userdata/settings.json");
+  const cfg = JSON.parse(fs.readFileSync(file));
+  assert.ok(cfg.enableDeviceSupport && cfg.enableAgentDeviceAccess);
+  const [a, b] = Object.values(cfg.providerInstances);
+  assert.equal(a.config.homePath, b.config.homePath);
+  assert.notEqual(a.config.shadowHomePath, b.config.shadowHomePath);
+  assert.equal(
+    fs.readFileSync(path.join(b.config.shadowHomePath, "auth.json"), "utf8"),
+    "b",
+  );
+  cfg.enableAgentDeviceAccess = false;
+  fs.writeFileSync(file, JSON.stringify(cfg));
+  prepare(base, tmp, profiles);
+  assert.equal(
+    JSON.parse(fs.readFileSync(file)).enableAgentDeviceAccess,
+    false,
+  );
+});
+test("bundled iOS input opens one UDID-specific session and sends gestures", async () => {
+  const { input } = require("./ios-input");
+  const d = { kind: "ios", on: true, id: "test-phone" },
+    calls = [];
+  const invoke = async (node, args) => calls.push(args);
+  await input(d, "tap", [8, 9], invoke);
+  await input(d, "swipe", [2, 3, 4, 5], invoke);
+  assert.deepEqual(
+    calls.map((a) => a[1]),
+    ["open", "press", "swipe"],
+  );
+  for (const args of calls) {
+    assert.match(args[0], /agent-device\.mjs$/);
+    assert.equal(args.at(-1), d.id);
+  }
+});

@@ -1,4 +1,4 @@
-const { control, run } = require("./devices");
+const { control } = require("./devices");
 const actions = [
   "screen",
   "tap",
@@ -13,7 +13,7 @@ const spec = {
   type: "function",
   name: "gpcode_device",
   description:
-    "Operate the emulator explicitly enabled by the user. Read screen before acting. Android coordinates are pixels, iOS idb uses points. points is [] except for tap [x,y] or swipe [x,y,x2,y2]. Android supports back, home and recents. iOS supports dark and light.",
+    "Operate the emulator explicitly enabled by the user. Read screen before acting. Android coordinates are pixels, iOS uses display points. points is [] except for tap [x,y] or swipe [x,y,x2,y2]. Android supports back, home and recents. iOS supports dark and light.",
   inputSchema: {
     type: "object",
     properties: {
@@ -24,7 +24,12 @@ const spec = {
     additionalProperties: false,
   },
 };
-async function execute(d, args, perform = control, iosRun = run) {
+async function execute(
+  d,
+  args,
+  perform = control,
+  iosRun = require("./ios-input").input,
+) {
   const { action, points = [] } = args;
   if (!d?.on || !actions.includes(action)) throw Error("Cihaz izni yok");
   const n = action === "tap" ? 2 : action === "swipe" ? 4 : 0;
@@ -36,8 +41,7 @@ async function execute(d, args, perform = control, iosRun = run) {
     throw Error("Koordinat geçersiz");
   if (action === "screen")
     return { type: "inputImage", imageUrl: await perform(d, "screen", {}) };
-  if (n && d.kind === "ios")
-    await iosRun("idb", ["ui", action, ...points.map(String), "--udid", d.id]);
+  if (n && d.kind === "ios") await iosRun(d, action, points);
   else await perform(d, n ? "gesture" : action, { points });
   return { type: "inputText", text: "OK" };
 }

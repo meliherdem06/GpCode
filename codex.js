@@ -460,8 +460,10 @@ class Client {
       this.notify(this.state);
     }
     if (method === "turn/completed") {
-      this.device = null;
-      this.state.device = null;
+      if (this.device?.kind !== "ios") {
+        this.device = null;
+        this.state.device = null;
+      }
       this.state.question = null;
       this.turn = null;
       if (p.turn.status === "failed")

@@ -29,8 +29,10 @@ async function check() {
       app,
       "Contents/Helpers/GpDictate",
       "Contents/Resources/codex/bin/codex",
+      "Contents/Resources/runtime/bin/node",
       ...(arch === "arm64"
         ? [
+            "Contents/Resources/workbench/t3",
             "Contents/Resources/app/device-hub/vendor/serve-sim/dist/native/serve-sim-native.node",
           ]
         : []),
