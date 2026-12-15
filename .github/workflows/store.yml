@@ -1,0 +1,55 @@
+name: Microsoft Store MSIX
+on:
+  push:
+    branches: [main]
+    paths:
+      - platforms/windows/store/**
+      - .github/workflows/store.yml
+      - platforms/windows/updates.js
+      - package.json
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Package/Identity/Name
+        required: true
+        type: string
+      publisher:
+        description: Package/Identity/Publisher (CN=...)
+        required: true
+        type: string
+      display:
+        description: Package/Properties/PublisherDisplayName
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run win:dir
+      - run: node platforms/windows/check.cjs
+      - name: Create and validate MSIX
+        shell: powershell
+        env:
+          GPCODE_STORE_NAME: ${{ inputs.name || vars.GPCODE_STORE_NAME }}
+          GPCODE_STORE_PUBLISHER: ${{ inputs.publisher || vars.GPCODE_STORE_PUBLISHER }}
+          GPCODE_STORE_DISPLAY: ${{ inputs.display || vars.GPCODE_STORE_DISPLAY }}
+        run: |
+          $testOnly = !($env:GPCODE_STORE_NAME -or $env:GPCODE_STORE_PUBLISHER -or $env:GPCODE_STORE_DISPLAY) -and $env:GITHUB_EVENT_NAME -eq 'push'
+          ./platforms/windows/store/pack.ps1 -TestPackage:$testOnly
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GpCode-MSIX-x64
+          path: dist/msix/*/*.msix
+          compression-level: 0
+          if-no-files-found: error

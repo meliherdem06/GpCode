@@ -1,10 +1,21 @@
 function updates(
   win,
   api = require("electron"),
-  updater = require("electron-updater").autoUpdater,
+  updater,
+  store = process.windowsStore,
 ) {
   const { app, shell, dialog } = api;
   const releases = "https://github.com/meliherdem06/GpCode/releases";
+  if (store) {
+    return (op) => {
+      if (op === "releases") return shell.openExternal(releases);
+      if (win.isDestroyed()) return;
+      const message = "GpCode güncellemelerini Microsoft Store üzerinden alabilirsiniz.";
+      if (op === "menu") return dialog.showMessageBox(win, { message });
+      win.webContents.send("upgrade", { msg: message, ready: false });
+    };
+  }
+  updater ??= require("electron-updater").autoUpdater;
   let manual = false,
     ready = false,
     busy = false,
