@@ -63,3 +63,8 @@ jobs:
       - name: Check automatic iPhone stream in the right panel of an Xcode project
         timeout-minutes: 7
         run: node mac/check-panel.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GpCode-Simulator
+          path: ${{ runner.temp }}/GpCode-panel.png
+          retention-days: 3

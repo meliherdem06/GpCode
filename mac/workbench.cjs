@@ -33,7 +33,8 @@ function patchClient(client) {
     path.join(client, "favicon.ico"),
     Buffer.concat([header, favicon]),
   );
-  let hooked = false,
+  let frames = false,
+    hooked = false,
     autoPanel = false;
   for (const file of [
     "index.html",
@@ -103,6 +104,47 @@ function patchClient(client) {
       );
       autoPanel = true;
     }
+    if (file.startsWith("assets/DeviceStreamView-")) {
+      const anchor = "let mt;t[153]!==k",
+        guard = "let ht;t[161]!==de";
+      if (
+        !src.includes(anchor) ||
+        !src.includes(guard) ||
+        !src.includes("status:O,detail:k")
+      )
+        throw Error("Device stream API changed");
+      src = src
+        .replace(
+          anchor,
+          `
+      const [gpFrame,gpShow]=Y.useState(null);
+      const gpFallback=e.visible&&b&&new URL(b.httpBase,location.href).origin===location.origin&&e.hostId==="local"&&e.platform==="ios"&&O!=="streaming"&&window.gpWorkspace?.simulatorFrame;
+      Y.useEffect(()=>{
+        gpShow(null);
+        if(!gpFallback)return;
+        let done=false,timer;
+        const next=async()=>{
+          let url=null;
+          if(!document.hidden)try{url=await gpFallback(e.deviceId)}catch{}
+          if(done)return;
+          gpShow(url?{id:e.deviceId,url}:null);
+          timer=setTimeout(next,url?300:1500);
+        };
+        timer=setTimeout(next,6000);
+        return ()=>{done=true;clearTimeout(timer)};
+      },[gpFallback,e.deviceId]);
+      ` + anchor,
+        )
+        .replace(
+          guard,
+          `
+      if(gpFallback&&gpFrame?.id===e.deviceId){
+        mt=(0,X.jsx)("img",{"data-gp-frame":"simctl",src:gpFrame.url,alt:"iPhone Simulator",draggable:false,style:{position:"absolute",inset:0,width:"100%",height:"100%",objectFit:"contain",pointerEvents:"none"}});
+      }
+      ` + guard,
+        );
+      frames = true;
+    }
     if (file.startsWith("assets/DevicePanel-")) {
       // Hooks belong before the React compiler's memoized block. Use the same
       // selection handler as Start/Open, so the session is scoped to this thread.
@@ -145,7 +187,7 @@ function patchClient(client) {
     }
     if (src !== original) fs.writeFileSync(full, src);
   }
-  if (!autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
+  if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
 }
 function bundle(resources, arch) {
   fs.mkdirSync(cache, { recursive: true });

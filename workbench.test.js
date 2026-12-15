@@ -72,3 +72,15 @@ test("only project markers in the workspace or ios directory trigger the device 
     assert.equal(await isAppleProject(tmp), false);
   }
 });
+test("frame capture rejects device names, aliases and additional arguments", async () => {
+  const { simulatorFrame } = require("./workbench");
+  for (const id of [
+    null,
+    "booted",
+    "iPhone",
+    "--help",
+    "F62E3582-60F2-4CDD-B916-6FC9169E4069 /tmp/file",
+  ]) {
+    assert.equal(await simulatorFrame(id), null);
+  }
+});

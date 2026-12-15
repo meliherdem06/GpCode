@@ -245,6 +245,24 @@ async function isAppleProject(cwd) {
   }
   return false;
 }
+// Use only local CoreSimulator UUIDs. No device names, paths or extra flags.
+async function simulatorFrame(id) {
+  if (
+    typeof id !== "string" ||
+    !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)
+  )
+    return null;
+  const { stdout } = await require("node:util").promisify(
+    require("node:child_process").execFile,
+  )("/usr/bin/xcrun", ["simctl", "io", id, "screenshot", "--type=jpeg", "-"], {
+    encoding: "buffer",
+    timeout: 30000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  return stdout[0] === 255 && stdout[1] === 216
+    ? "data:image/jpeg;base64," + stdout.toString("base64")
+    : null;
+}
 async function launch(opts) {
   const {
     app,
@@ -305,6 +323,24 @@ async function launch(opts) {
   });
   win.on("closed", () => app.quit());
   const web = win.webContents;
+  let capturing = false;
+  ipcMain.handle("gp:sim-frame", async (event, id) => {
+    if (
+      capturing ||
+      !engine ||
+      event.sender !== web ||
+      event.senderFrame !== web.mainFrame ||
+      new URL(event.senderFrame.url).origin !== engine.origin ||
+      !win.isVisible()
+    )
+      return null;
+    capturing = true;
+    try {
+      return await simulatorFrame(id);
+    } finally {
+      capturing = false;
+    }
+  });
   ipcMain.handle("gp:apple-project", (event, cwd) => {
     if (
       !engine ||
@@ -366,4 +402,4 @@ async function launch(opts) {
     else app.quit();
   }
 }
-module.exports = { start, prepare, launch, isAppleProject };
+module.exports = { start, prepare, launch, simulatorFrame, isAppleProject };

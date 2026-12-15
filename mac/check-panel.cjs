@@ -4,7 +4,7 @@ const path = require("node:path"),
   fs = require("node:fs"),
   os = require("node:os");
 const resources = path.resolve(process.argv[2]);
-const { start, isAppleProject } = require(
+const { start, simulatorFrame, isAppleProject } = require(
   path.join(resources, "app/workbench.js"),
 );
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp-panel-"));
@@ -32,8 +32,12 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
       .context()
       .addCookies([{ name, value, url, httpOnly: true, sameSite: "Strict" }]);
     await page.exposeFunction("checkProject", (cwd) => isAppleProject(cwd));
+    await page.exposeFunction("simulatorFrame", simulatorFrame);
     await page.addInitScript(() => {
-      window.gpWorkspace = { isAppleProject: window.checkProject };
+      window.gpWorkspace = {
+        isAppleProject: window.checkProject,
+        simulatorFrame: window.simulatorFrame,
+      };
     });
     await page.goto(engine.origin);
     await page
@@ -56,13 +60,21 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
         null,
         { timeout: 240000 },
       );
-      console.log("Portrait device stream in right panel");
+      console.log(
+        "Portrait device stream in right panel",
+        (await page.locator("img[data-gp-frame]").count()) ? "simctl" : "video",
+      );
     } else
       await page
         .getByText(/No simulators or emulators/)
         .first()
         .waitFor();
-    await page.screenshot({ path: path.join(os.tmpdir(), "GpCode-panel.png") });
+    await page.screenshot({
+      path: path.join(
+        process.env.RUNNER_TEMP || os.tmpdir(),
+        "GpCode-panel.png",
+      ),
+    });
   } catch (error) {
     if (page)
       console.error((await page.locator("body").innerText()).slice(-750));
