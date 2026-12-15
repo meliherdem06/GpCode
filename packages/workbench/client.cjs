@@ -300,6 +300,7 @@ function patchClient(client) {
   }
   if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
   if (!about || !privacy) throw Error("GpCode About integration is missing");
+  require("./i18n/install.cjs").installTurkish(assets);
   const info = { attribution, links, version: appVersion };
   fs.writeFileSync(
     path.join(assets, "gpcode-about-info.js"),

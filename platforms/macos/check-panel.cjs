@@ -82,6 +82,7 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
         .first()
         .waitFor();
     await page.screenshot({
+      timeout: 20000,
       path: path.join(
         process.env.RUNNER_TEMP || os.tmpdir(),
         "GpCode-panel.png",
@@ -92,9 +93,16 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
       console.error((await page.locator("body").innerText()).slice(0, 1400));
     throw error;
   } finally {
-    await browser?.close();
-    engine.stop();
+    try {
+      await browser?.close();
+    } finally {
+      engine.stop();
+      // Device helpers may inherit the bootstrap pipe after the server exits.
+      // This test never writes to it again and must not wait on those helpers.
+      for (const pipe of engine.child.stdio.slice(3)) pipe?.destroy();
+    }
   }
+  console.log("Panel screenshot saved and browser closed");
 })().catch((e) => {
   console.error(e.message);
   process.exitCode = 1;

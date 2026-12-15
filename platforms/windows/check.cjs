@@ -81,6 +81,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "GpCode check "));
       console.log(
         "Windows Android project opened the Device panel without a click",
       );
+      await require("../../tests/integration/check-language.cjs")(page);
     } finally {
       await browser.close();
     }
