@@ -38,7 +38,12 @@ jobs:
         run: |
           $exe = Get-Item dist/windows/GpCode-Windows-*-x64.exe
           $setup = Start-Process $exe.FullName -PassThru
-          if (!$setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Installation failed' }
+          # Large NSIS archives can take several minutes on a busy hosted runner.
+          if (!$setup.WaitForExit(600000)) {
+            Get-Process GpCode* -ErrorAction SilentlyContinue | Select-Object Name,Id,CPU,Responding
+            throw 'Installer exceeded 10 minutes'
+          }
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with code $($setup.ExitCode)" }
           for ($i=0; $i -lt 60; $i++) {
             Start-Sleep 1
             $app = Get-Process GpCode -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -eq 'GpCode' -and $_.Path -like "$env:LOCALAPPDATA\Programs\*" } | Select-Object -First 1
