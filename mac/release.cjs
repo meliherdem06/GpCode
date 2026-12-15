@@ -1,6 +1,7 @@
 const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
+const { Worker, isMainThread, workerData } = require("node:worker_threads");
 const { execFileSync } = require("node:child_process");
 const { manifest, names, repo } = require("../updates");
 const { version } = require("../package.json");
@@ -126,35 +127,15 @@ async function main() {
   );
   run("npm", "test");
   run("npm", "run", "mac");
-  const { sign } = await import("@electron/osx-sign");
   fs.mkdirSync(folder, { recursive: true });
-  for (const arch of arches) {
-    const app = path.resolve("dist", "GpCode-darwin-" + arch, "GpCode.app");
-    const { zip, feed } = names(arch, version);
-    const file = path.join(folder, zip);
-    await sign(require("./sign.cjs").signingOptions(app, id));
-    run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app);
-    bundleZip(app, file);
-    notarize(file);
-    run("xcrun", "stapler", "staple", app);
-    run("xcrun", "stapler", "validate", app);
-    run("spctl", "--assess", "--type", "execute", "--verbose=2", app);
-    bundleZip(app, file);
-    require("./distribution.cjs").metadata(folder, arch, version);
-    const image = path.join(folder, names(arch, version).dmg);
-    const dmg = require("./dmg.cjs");
-    dmg.create(app, image);
-    run("codesign", "--force", "--sign", id, "--timestamp", image);
-    notarize(image);
-    run("xcrun", "stapler", "staple", image);
-    run("xcrun", "stapler", "validate", image);
-    run("codesign", "--verify", "--strict", image);
-    dmg.verify(image);
-    fs.writeFileSync(
-      path.join(folder, feed),
-      JSON.stringify(manifest(arch, version), null, 2),
-    );
-  }
+  // Each architecture runs blocking macOS commands in its own worker.
+  // Wait for both to finish before writing a manifest or retiring the keychain.
+  const results = await Promise.allSettled(
+    arches.map((arch) => buildWorker(arch, id)),
+  );
+  const failures = results.filter((result) => result.status === "rejected");
+  if (failures.length)
+    throw Error(failures.map((result) => result.reason.message).join("\n"));
   fs.writeFileSync(
     sums,
     files.map((f) => digest(f) + "  " + path.basename(f)).join("\n") + "\n",
@@ -162,9 +143,60 @@ async function main() {
   fs.writeFileSync(path.join(folder, "commit"), commit);
   console.log("İmzalı ve noter onaylı paketler hazır", folder);
 }
-if (require.main === module)
-  main().catch((e) => {
+function buildWorker(arch, id) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(__filename, { workerData: { arch, id } });
+    worker.once("error", (error) => reject(Error(arch + ": " + error.message)));
+    worker.once("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(Error(arch + " derlemesi durdu: " + code));
+    });
+  });
+}
+
+async function buildArchitecture(arch, id) {
+  const { sign } = await import("@electron/osx-sign");
+  const dmg = require("./dmg.cjs");
+  const app = path.resolve("dist", "GpCode-darwin-" + arch, "GpCode.app");
+  const files = names(arch, version);
+  const image = path.join(folder, files.dmg);
+  const started = Date.now();
+  const progress = (message) =>
+    console.log(arch, Math.round((Date.now() - started) / 1000) + "s", message);
+
+  progress("Uygulama imzalanıyor");
+  await sign(require("./sign.cjs").signingOptions(app, id));
+  run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app);
+  progress("DMG hazırlanıyor");
+  dmg.create(app, image);
+  run("codesign", "--force", "--sign", id, "--timestamp", image);
+
+  // Apple's notary issues tickets for both the container and its nested app.
+  progress("DMG ve uygulama için Apple noter onayı bekleniyor");
+  notarize(image);
+  progress("Apple onayı alındı, biletler doğrulanıyor");
+  for (const target of [image, app]) {
+    run("xcrun", "stapler", "staple", target);
+    run("xcrun", "stapler", "validate", target);
+    run("codesign", "--verify", "--strict", target);
+  }
+  dmg.verify(image);
+  run("spctl", "--assess", "--type", "execute", "--verbose=2", app);
+  progress("Güncelleme paketi hazırlanıyor");
+  bundleZip(app, path.join(folder, files.zip));
+  require("./distribution.cjs").metadata(folder, arch, version);
+  fs.writeFileSync(
+    path.join(folder, files.feed),
+    JSON.stringify(manifest(arch, version), null, 2),
+  );
+  progress("Hazır");
+}
+
+if (require.main === module) {
+  const task = isMainThread ? main() : buildArchitecture(workerData.arch, workerData.id);
+  task.catch((e) => {
     console.error(e.message);
     process.exitCode = 1;
   });
+}
 module.exports = { identity };

@@ -51,7 +51,7 @@ npm ci
 npm run release:mac
 ```
 
-Mevcut bir kopyada proje klasöründe `git pull --ff-only` ile başla. Betik temiz bir Git çalışma dizini bekler. Testleri çalıştırır, Swift dikte yardımcısını ve uygulamayı her iki mimari için derler, Developer ID ile Hardened Runtime imzası atar ve uygulama paketlerini Apple’a gönderir. Her onaydan sonra bileti uygulamaya ekleyip Gatekeeper denetimi yapar.
+Mevcut bir kopyada proje klasöründe `git pull --ff-only` ile başla. Betik temiz bir Git çalışma dizini bekler. Testleri çalıştırır, Swift dikte yardımcısını ve uygulamayı her iki mimari için derler, Developer ID ile Hardened Runtime imzası atar ve iki mimarinin imza ve noter işlemlerini paralel yürütür. Betik her mimari için imzalı DMG’yi Apple’a gönderir. Apple hem DMG hem içindeki uygulama için bilet üretir. Betik biletleri doğrular, Gatekeeper denetimini yapar ve güncelleme ZIP’ini bilet eklenmiş uygulamadan oluşturur. [Apple noter süreci](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
 
 Çıktılar `dist/release-<sürüm>/` altındadır. Mac’ine uygun DMG’yi açıp GpCode.app dosyasını Uygulamalar’a taşı. Dikte ve terminali bu kopyada dene. İmzalı paketin içeriğini sonradan değiştirme.
 
@@ -62,7 +62,7 @@ gh auth login
 npm run publish:mac
 ```
 
-GitHub CLI oturumun açıksa ilk komutu atla. Yayın komutu **herkese açık** bir GitHub Release oluşturur. Her mimari için imzalı ve noter onaylı DMG, ZIP, blok haritası ve güncelleme dosyalarıyla birlikte SHA256SUMS dosyasını ekler. DMG ve uygulama için ayrı noter kontrolleri yapılır. Mevcut etiketin üzerine yazmaz. Sertifika ve özel anahtarlar GitHub’a gönderilmez. Apple imzasında geliştiricinin veya kuruluşun sertifikadaki adı görünür.
+GitHub CLI oturumun açıksa ilk komutu atla. Yayın komutu **herkese açık** bir GitHub Release oluşturur. Her mimari için imzalı ve noter onaylı DMG, ZIP, blok haritası ve güncelleme dosyalarıyla birlikte SHA256SUMS dosyasını ekler. Mevcut etiketin üzerine yazmaz. Yerel yayın komutu sertifika ve özel anahtarları Mac’te tutar. Apple imzasında geliştiricinin veya kuruluşun sertifikadaki adı görünür.
 
 ## 5. Sonraki sürümler
 

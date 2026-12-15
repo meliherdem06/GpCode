@@ -21,7 +21,7 @@ function create(app, file) {
       "-fs",
       "HFS+",
       "-format",
-      "ULMO",
+      "ULFO", // LZFSE keeps installer creation fast on macOS.
       "-srcfolder",
       tmp,
       file,
