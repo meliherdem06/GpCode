@@ -46,5 +46,8 @@ tar.exe -xf .native/win-t3.zip -C "$runtime/workbench" --strip-components 1
 if ($LASTEXITCODE -ne 0) { throw 'Workspace extraction failed' }
 Copy-Item LICENSE-T3-Code "$runtime/workbench/LICENSE"
 $fx = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319"
-& "$fx/csc.exe" /nologo /target:exe /platform:x64 "/out:$root/GpComputerUse.exe" "/lib:$fx/WPF" /r:WindowsBase.dll,UIAutomationClient.dll,UIAutomationTypes.dll,System.Drawing.dll,System.Web.Extensions.dll platforms/windows/ComputerUse.cs
+$source = (Resolve-Path 'platforms/windows/ComputerUse.cs').Path
+$wpf = Join-Path $fx 'WPF'
+$output = Join-Path $root 'GpComputerUse.exe'
+& "$fx/csc.exe" /nologo /target:exe /platform:x64 "/out:$output" "/reference:$wpf\WindowsBase.dll" "/reference:$wpf\UIAutomationClient.dll" "/reference:$wpf\UIAutomationTypes.dll" /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "$source"
 if ($LASTEXITCODE -ne 0) { throw 'Computer Use helper compilation failed' }
