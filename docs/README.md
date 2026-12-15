@@ -2,9 +2,9 @@
 
 [Kurulum ve indirme](../README.md#install)
 
-**Türkçe arayüz (geliştirme sürümü)** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin. İngilizceye dönmek için **Ayarlar → Genel → Dil → English** yolunu kullanın. Bazı gelişmiş ayarlar ve sağlayıcı mesajları İngilizce kalabilir. Bu seçenek 1.1.1 paketinde yoktur.
+**Türkçe arayüz (1.1.2 ve sonrası)** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin. İngilizceye dönmek için **Ayarlar → Genel → Dil → English** yolunu kullanın. Bazı gelişmiş ayarlar ve sağlayıcı mesajları İngilizce kalabilir. Dil listesinde Türkçe görünmüyorsa uygulamayı güncelleyin. Intel Mac’te Atölye zaten Türkçedir.
 
-## GpCode 1.1.1 · Apple Silicon ve Windows x64
+## GpCode 1.1.2 · Apple Silicon ve Windows x64
 
 İki sistem aynı masaüstü arayüzünü ve proje kodunu kullanır. Windows kurulumu için GpCode sürümlerinden x64 EXE’yi çalıştırın. Önceki Windows kurulumunun profilleri aynı kullanıcı dizininde kalır. Intel Mac’te Atölye kullanılır.
 

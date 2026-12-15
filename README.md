@@ -49,6 +49,8 @@ On Apple Silicon and Windows x64, you can use Codex, Claude Code and other suppo
 
 **TR** — Windows’ta x64 EXE’yi çalıştırın. Mac’te DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin. 1.0 öncesi sürümlerde önce ZIP’i açın.
 
+**Türkçe arayüz** — GpCode 1.1.2 ve sonrasında Windows x64 ve Apple Silicon için **Settings → General → Language → Türkçe** seçin.
+
 ### Command line
 
 From a local checkout, run `npm ci` and `npm link` with Node.js 24. Create a profile in Atölye, then run these commands from your project folder.

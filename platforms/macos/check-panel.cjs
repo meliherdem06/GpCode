@@ -88,6 +88,7 @@ fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
         "GpCode-panel.png",
       ),
     });
+    await require("../../tests/integration/check-language.cjs")(page);
   } catch (error) {
     if (page)
       console.error((await page.locator("body").innerText()).slice(0, 1400));
