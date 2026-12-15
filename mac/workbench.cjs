@@ -33,7 +33,8 @@ function patchClient(client) {
     path.join(client, "favicon.ico"),
     Buffer.concat([header, favicon]),
   );
-  let hooked = false;
+  let hooked = false,
+    autoPanel = false;
   for (const file of [
     "index.html",
     "manifest.webmanifest",
@@ -73,6 +74,35 @@ function patchClient(client) {
  localStorage.setItem(k,JSON.stringify(s))}catch{}
  </script>`,
       );
+    if (file.startsWith("assets/ChatView-")) {
+      // useRightPanelActions, in the pinned upstream client. Reuse the normal
+      // command, only for local Xcode workspaces, once per thread per launch.
+      const anchor = "ne=t[30];let re=oi(ne),G;";
+      if (
+        src.split(anchor).length !== 2 ||
+        !src.includes("dl.getState().open(n,`device`)")
+      )
+        throw Error("Right panel API changed");
+      src = src.replace(
+        anchor,
+        anchor +
+          `
+      Z.useEffect(()=>{
+        if(!window.gpWorkspace||!n||!C||u||g||i||!o?.enableDeviceSupport||!o.deviceOnboardingCompleted)return;
+        const key="gp-device:"+yc(n);
+        if(sessionStorage.getItem(key))return;
+        let cancel=false;
+        window.gpWorkspace.isAppleProject(C).then(ok=>{
+          if(cancel||!ok||sessionStorage.getItem(key))return;
+          sessionStorage.setItem(key,"1");
+          re();
+        }).catch(()=>{});
+        return ()=>{cancel=true};
+      },[n,C,u,g,i,o,re]);
+      `,
+      );
+      autoPanel = true;
+    }
     if (file.startsWith("assets/DevicePanel-")) {
       // Hooks belong before the React compiler's memoized block. Use the same
       // selection handler as Start/Open, so the session is scoped to this thread.
@@ -106,7 +136,7 @@ function patchClient(client) {
     }
     if (src !== original) fs.writeFileSync(full, src);
   }
-  if (!hooked) throw Error("DevicePanel bulunamadı");
+  if (!autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
 }
 function bundle(resources, arch) {
   fs.mkdirSync(cache, { recursive: true });

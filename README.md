@@ -10,7 +10,7 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 GpCode, [T3 Code 0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) tabanlı bağımsız bir uygulamadır. T3 Tools ile bağlantısı yoktur. İstemci ve yerel sunucu [MIT lisansıyla](LICENSE-T3-Code) dağıtılır.
 
-Bir proje açın ve sağ panelden **Device** seçin. İlk sekme uygun bir yerel iPhone’a otomatik bağlanır. Diğer cihazlar için **+ → Device** kullanın. Önizleme sağda açılır. Xcode ve kurulu bir iOS runtime gerekir. Node, Expo Device Hub ve agent-device pakete dahildir. İlk dokunmada XCTest yardımcısının derlenmesi birkaç dakika sürebilir.
+Proje kökünde veya ios altında Xcode projesi, çalışma alanı ya da StoreKit dosyası bulunduğunda sağdaki **Device** paneli otomatik açılır. Diğer projelerde sağ panelden **Device** seçin. İlk sekme uygun bir yerel iPhone’a otomatik bağlanır. Diğer cihazlar için **+ → Device** kullanın. Önizleme sağda açılır. Xcode ve kurulu bir iOS runtime gerekir. Node, Expo Device Hub ve agent-device pakete dahildir. İlk dokunmada XCTest yardımcısının derlenmesi birkaç dakika sürebilir.
 
 **İzinler** — Yeni çalışma alanında cihaz desteği ve ajanların cihaz erişimi açıktır. Ajanlar cihaz ekranını görebilir ve kontrol edebilir. Settings → Devices bölümünde kapatabilirsiniz. Yeni sohbetlerde T3 Code’un varsayılanı Full access’tir. Komutlar ve dosya değişiklikleri ek onay olmadan çalışabilir. Model menüsünden Permissions seçerek değiştirebilirsiniz. macOS ve Xcode sistem izinleri geçerlidir.
 

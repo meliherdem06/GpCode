@@ -226,8 +226,34 @@ async function start({ resources, base, profiles = [], folder }) {
     throw e;
   }
 }
+async function isAppleProject(cwd) {
+  if (typeof cwd !== "string" || !path.isAbsolute(cwd) || cwd.includes("\0"))
+    return false;
+  for (const dir of [cwd, path.join(cwd, "ios")]) {
+    try {
+      const files = await fs.promises.readdir(dir, { withFileTypes: true });
+      if (
+        files.some(
+          (item) =>
+            (item.isDirectory() &&
+              /\.(xcodeproj|xcworkspace)$/i.test(item.name)) ||
+            (item.isFile() && /\.storekit$/i.test(item.name)),
+        )
+      )
+        return true;
+    } catch {}
+  }
+  return false;
+}
 async function launch(opts) {
-  const { app, BrowserWindow, Menu, shell, dialog } = require("electron");
+  const {
+    app,
+    BrowserWindow,
+    Menu,
+    shell,
+    dialog,
+    ipcMain,
+  } = require("electron");
   const win = new BrowserWindow({
     title: "GpCode",
     width: 1400,
@@ -240,6 +266,7 @@ async function launch(opts) {
       contextIsolation: true,
       nodeIntegration: false,
       partition: "persist:gp-workbench",
+      preload: path.join(__dirname, "workbench-preload.js"),
     },
   });
   const legacy = () => {
@@ -278,7 +305,17 @@ async function launch(opts) {
   });
   win.on("closed", () => app.quit());
   const web = win.webContents;
-  web.on("page-title-updated", (ev) => {
+  ipcMain.handle("gp:apple-project", (event, cwd) => {
+    if (
+      !engine ||
+      event.sender !== web ||
+      event.senderFrame !== web.mainFrame ||
+      new URL(event.senderFrame.url).origin !== engine.origin
+    )
+      return false;
+    return isAppleProject(cwd);
+  });
+  win.on("page-title-updated", (ev) => {
     ev.preventDefault();
     win.setTitle("GpCode");
   });
@@ -329,4 +366,4 @@ async function launch(opts) {
     else app.quit();
   }
 }
-module.exports = { start, prepare, launch };
+module.exports = { start, prepare, launch, isAppleProject };

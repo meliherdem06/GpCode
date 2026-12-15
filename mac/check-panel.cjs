@@ -1,0 +1,77 @@
+// On the disposable macOS runner this must boot a device without a click.
+const { chromium } = require("playwright-core");
+const path = require("node:path"),
+  fs = require("node:fs"),
+  os = require("node:os");
+const resources = path.resolve(process.argv[2]);
+const { start, isAppleProject } = require(
+  path.join(resources, "app/workbench.js"),
+);
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp-panel-"));
+const folder = path.join(temp, "Game");
+fs.mkdirSync(path.join(folder, "Game.xcodeproj"), { recursive: true });
+(async () => {
+  const engine = await start({
+    resources,
+    base: path.join(temp, "workbench"),
+    folder,
+  });
+  let browser, page;
+  try {
+    browser = await chromium.launch(
+      process.platform === "darwin"
+        ? { channel: "chrome" }
+        : { executablePath: "/usr/bin/chromium" },
+    );
+    page = await browser.newPage({
+      viewport: { width: 1400, height: 850 },
+      colorScheme: "dark",
+    });
+    const { name, value, url } = engine.cookie;
+    await page
+      .context()
+      .addCookies([{ name, value, url, httpOnly: true, sameSite: "Strict" }]);
+    await page.exposeFunction("checkProject", (cwd) => isAppleProject(cwd));
+    await page.addInitScript(() => {
+      window.gpWorkspace = { isAppleProject: window.checkProject };
+    });
+    await page.goto(engine.origin);
+    await page
+      .getByText("Device", { exact: true })
+      .first()
+      .waitFor({ timeout: 60000 });
+    console.log("Device panel opened without clicks");
+    if (process.platform === "darwin") {
+      await page.waitForFunction(
+        () =>
+          Array.from(document.querySelectorAll("canvas,img")).some((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.left > innerWidth / 2 &&
+              r.width > 100 &&
+              r.height > r.width &&
+              (el.tagName === "IMG" ? el.naturalHeight : el.height) > 400
+            );
+          }),
+        null,
+        { timeout: 240000 },
+      );
+      console.log("Portrait device stream in right panel");
+    } else
+      await page
+        .getByText(/No simulators or emulators/)
+        .first()
+        .waitFor();
+    await page.screenshot({ path: path.join(os.tmpdir(), "GpCode-panel.png") });
+  } catch (error) {
+    if (page)
+      console.error((await page.locator("body").innerText()).slice(-750));
+    throw error;
+  } finally {
+    await browser?.close();
+    engine.stop();
+  }
+})().catch((e) => {
+  console.error(e.message);
+  process.exitCode = 1;
+});

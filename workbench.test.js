@@ -53,3 +53,22 @@ test("bundled iOS input opens one UDID-specific session and sends gestures", asy
     assert.equal(args.at(-1), d.id);
   }
 });
+test("only project markers in the workspace or ios directory trigger the device panel", async (t) => {
+  const { isAppleProject } = require("./workbench");
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "Otobüscüm "));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  for (const cwd of [null, ".", tmp, tmp + "\0"])
+    assert.equal(await isAppleProject(cwd), false);
+  for (const name of [
+    "Game.xcodeproj",
+    "ios/Game.xcworkspace",
+    "Game.storekit",
+  ]) {
+    const file = path.join(tmp, name);
+    if (name.endsWith(".storekit")) fs.writeFileSync(file, "{}");
+    else fs.mkdirSync(file, { recursive: true });
+    assert.equal(await isAppleProject(tmp), true);
+    fs.rmSync(file, { recursive: true });
+    assert.equal(await isAppleProject(tmp), false);
+  }
+});

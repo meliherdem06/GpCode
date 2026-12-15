@@ -50,3 +50,6 @@ jobs:
       - name: Boot, preview, reopen and shut down an iPhone Simulator
         timeout-minutes: 12
         run: node mac/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"
+      - name: Check automatic iPhone stream in the right panel of an Xcode project
+        timeout-minutes: 7
+        run: node mac/check-panel.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
