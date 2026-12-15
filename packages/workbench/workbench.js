@@ -612,6 +612,16 @@ async function launch(opts) {
         );
       }
     });
+    // Upstream asset names stay identical when we patch the locale registry.
+    // Invalidate just the HTTP cache on upgrades, preserving sign-ins and settings.
+    const cacheVersion = path.join(opts.base, "workbench-cache-version");
+    const current = app.getVersion();
+    const previous = await fs.promises.readFile(cacheVersion, "utf8").catch(() => "");
+    if (current !== previous) {
+      await web.session.clearCache()
+        .then(() => fs.promises.writeFile(cacheVersion, current))
+        .catch(() => console.warn("Workbench cache refresh failed"));
+    }
     await web.session.cookies.set(engine.cookie);
     await win.loadURL(engine.origin);
   } catch (err) {

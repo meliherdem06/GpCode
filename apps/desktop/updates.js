@@ -1,3 +1,4 @@
+const { status, failureMessage } = require("./update-status");
 const repo = "meliherdem06/GpCode";
 const releases = "https://github.com/" + repo + "/releases";
 function names(arch, version) {
@@ -28,16 +29,17 @@ function manifest(arch, version) {
     ],
   };
 }
-function updates(win, api = require("electron"), signed = verify) {
+function updates(win, api = require("electron"), signed = verify, macUpdater) {
   if (process.platform === "win32" && api === require("electron"))
     return require("../../platforms/windows/updates").updates(win, api);
   const { app, dialog, net, shell } = api;
   const differential =
-    process.platform === "darwin" &&
-    app.isPackaged &&
-    api === require("electron");
+    Boolean(macUpdater) ||
+    (process.platform === "darwin" &&
+      app.isPackaged &&
+      api === require("electron"));
   const autoUpdater = differential
-    ? new (require("electron-updater").MacUpdater)()
+    ? macUpdater || new (require("electron-updater").MacUpdater)()
     : api.autoUpdater;
   if (differential) {
     autoUpdater.autoInstallOnAppQuit = false;
@@ -50,9 +52,12 @@ function updates(win, api = require("electron"), signed = verify) {
     ready = false,
     busy = false;
   let manual = false;
-  const report = (msg) => {
-    if (!win.isDestroyed()) win.webContents.send("upgrade", { msg, ready });
-  };
+  const publish = status(win);
+  let pending,
+    failed = false,
+    downloading = false;
+  const report = (msg, percent) =>
+    publish(msg, ready, pending, failed, percent);
   const finish = (msg) => {
     checking = false;
     report(msg);
@@ -72,55 +77,92 @@ function updates(win, api = require("electron"), signed = verify) {
         cancelId: 0,
         defaultId: 0,
       });
-      if (response === 1) autoUpdater.quitAndInstall();
+      if (response === 1) {
+        manual = true;
+        autoUpdater.quitAndInstall();
+      }
     } finally {
       busy = false;
     }
   };
-  autoUpdater.on("error", () =>
-    finish("Güncelleme indirilemedi veya imzası doğrulanamadı."),
-  );
+  const fail = (err) => {
+    if (failed) return;
+    ready = false;
+    failed = true;
+    finish(failureMessage(err));
+  };
+  autoUpdater.on("error", (err) => {
+    // downloadUpdate rejects as well. Let the caller handle a full retry.
+    if (!downloading) fail(err);
+  });
   autoUpdater.on("update-available", () => report("Güncelleme indiriliyor…"));
-  autoUpdater.on("update-not-available", () => finish("Güncel · " + version));
+  autoUpdater.on("download-progress", ({ percent }) => {
+    const progress = Math.round(percent);
+    report("İndiriliyor · %" + progress, progress);
+  });
+  autoUpdater.on("update-not-available", () => {
+    pending = undefined;
+    finish("Güncel · " + version);
+  });
   autoUpdater.on("update-downloaded", () => {
     ready = true;
+    failed = false;
     finish("Güncelleme kuruluma hazır");
-    restart().catch(() => {});
   });
   async function check() {
-    if (ready) return restart();
+    if (ready) return;
     if (checking) return;
     checking = true;
+    failed = false;
     report("Sürüm denetleniyor…");
     try {
-      const res = await net.fetch(
-        "https://api.github.com/repos/" + repo + "/releases/latest",
-        { cache: "no-store", signal: AbortSignal.timeout(20000) },
-      );
-      if (res.status === 404)
-        return finish(
-          "GpCode " + version + " · Henüz kararlı sürüm yayımlanmadı",
-        );
-      if (!res.ok) throw Error("release");
-      const { tag_name, assets } = await res.json();
-      const next = tag_name.replace(/^v/, "");
-      const { feed, zip, channel, map } = names(arch, next);
-      if (next.localeCompare(version, "en", { numeric: true }) <= 0)
+      // Read a small, architecture-specific release asset. GitHub's anonymous
+      // REST limit can be exhausted by other users behind the same address.
+      const channel = "gpcode-" + arch;
+      const endpoint = differential
+        ? releases + "/latest/download/" + channel + "-mac.yml"
+        : "https://api.github.com/repos/" + repo + "/releases/latest";
+      const res = await net.fetch(endpoint, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(30000),
+      });
+      if (!res.ok) throw Error("Release HTTP " + res.status);
+      const data = await res.json();
+      const next = differential
+        ? data.version
+        : data.tag_name.replace(/^v/, "");
+      const { feed, zip } = names(arch, next);
+      const tag_name = "v" + next;
+      if (next.localeCompare(version, "en", { numeric: true }) <= 0) {
+        pending = undefined;
         return finish("Güncel · " + version);
-      if (!app.isPackaged || !signed(app))
+      }
+      pending = next;
+      if (!app.isPackaged || !signed(app)) {
+        failed = true;
         return finish(
           "v" + next + " hazır. İlk imzalı sürümü GitHub’dan elle yükleyin.",
         );
+      }
       if (
-        tag_name !== "v" + next ||
-        !(differential ? [channel, map, zip] : [feed, zip]).every((name) =>
-          assets.some((a) => a.name === name),
-        )
-      )
+        !differential &&
+        (data.tag_name !== tag_name ||
+          ![feed, zip].every((name) =>
+            data.assets.some((a) => a.name === name),
+          ))
+      ) {
+        failed = true;
         return finish(
           "v" + next + " için bu Mac’in güncelleme dosyaları eksik.",
         );
+      }
       if (differential) {
+        if (data.path !== zip || !data.sha512)
+          throw Error("Invalid update metadata");
+        if (/^\/Volumes\/|\/AppTranslocation\//.test(app.getPath("exe"))) {
+          failed = true;
+          return finish("GpCode’u Uygulamalar’a taşıyıp oradan yeniden açın.");
+        }
         autoUpdater.setFeedURL({
           provider: "generic",
           url: releases + "/download/" + tag_name + "/",
@@ -128,17 +170,34 @@ function updates(win, api = require("electron"), signed = verify) {
           useMultipleRangeRequest: false,
         });
         const result = await autoUpdater.checkForUpdates();
-        if (!result?.isUpdateAvailable) return finish("Güncel · " + version);
+        if (!result?.isUpdateAvailable) {
+          pending = undefined;
+          return finish("Güncel · " + version);
+        }
         if (
           result.updateInfo.version !== next ||
           result.updateInfo.files?.length !== 1 ||
-          result.updateInfo.files[0].url !== zip
+          result.updateInfo.files[0].url !== zip ||
+          result.updateInfo.files[0].sha512 !== data.sha512
         )
           throw Error("Unexpected update");
-        await require("./delta")
-          .seed(app, autoUpdater)
-          .catch(() => {});
-        await autoUpdater.downloadUpdate();
+        downloading = true;
+        try {
+          // Avoid rebuilding the installed app into a local ZIP at startup.
+          // MacUpdater uses its previous verified ZIP when one is cached.
+          autoUpdater.disableDifferentialDownload = false;
+          try {
+            await autoUpdater.downloadUpdate();
+          } catch (error) {
+            if (/signature|code.?sign|ENOSPC|EACCES|EPERM/i.test(String(error)))
+              throw error;
+            report("Tam paket indiriliyor…");
+            autoUpdater.disableDifferentialDownload = true;
+            await autoUpdater.downloadUpdate();
+          }
+        } finally {
+          downloading = false;
+        }
         return;
       }
       autoUpdater.setFeedURL({
@@ -146,8 +205,8 @@ function updates(win, api = require("electron"), signed = verify) {
         serverType: "json",
       });
       autoUpdater.checkForUpdates();
-    } catch {
-      finish("Güncelleme denetlenemedi. Bağlantıyı kontrol edin.");
+    } catch (err) {
+      fail(err);
     }
   }
   win.webContents.once("did-finish-load", () => check().catch(() => {}));
@@ -157,7 +216,7 @@ function updates(win, api = require("electron"), signed = verify) {
   win.once("closed", () => clearInterval(timer));
   return (op) => {
     if (op === "releases") return shell.openExternal(releases);
-    if (op === "install" || ready) return restart();
+    if (op === "install" || ready) return restart().catch(fail);
     if (op === "menu") {
       if (checking)
         return dialog.showMessageBox(win, {
@@ -189,4 +248,4 @@ function verify(app) {
     return false;
   }
 }
-module.exports = { updates, names, manifest, repo };
+module.exports = { updates, names, manifest, repo, verify };

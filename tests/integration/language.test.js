@@ -19,7 +19,7 @@ test("workbench loads Turkish offline via the same locale registry as English", 
     entry,
     [
       "export const names={en:`English`,zh:`中文（简体）`};",
-      "export const config={locales:[`zh`],src:[`src/**/*.{ts,tsx}`]};",
+      "export const config={locales:[`de`,`es`,`fr`,`ja`,`ko`,`zh`],src:[`src/**/*.{ts,tsx}`]};",
       'export const loaders={"./translations/zh.json":()=>null};',
     ].join("\n"),
   );
@@ -27,7 +27,7 @@ test("workbench loads Turkish offline via the same locale registry as English", 
   const { names, config, loaders } = await import(pathToFileURL(entry).href);
   assert.equal(names.tr, "Türkçe");
   assert.equal(names.en, "English");
-  assert.deepEqual(config.locales, ["tr", "zh"]);
+  assert.deepEqual(config.locales, ["tr", "de", "es", "fr", "ja", "ko", "zh"]);
   const tr = await loaders["./translations/tr.json"]();
   assert.deepEqual(tr.default, { a: "Dil", b: "Yeni sohbet", c: "Cihaz" });
   assert.throws(() => installTurkish(assets), /Unexpected locale/);

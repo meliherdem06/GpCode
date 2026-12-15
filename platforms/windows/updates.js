@@ -10,19 +10,25 @@ function updates(
     return (op) => {
       if (op === "releases") return shell.openExternal(releases);
       if (win.isDestroyed()) return;
-      const message = "GpCode güncellemelerini Microsoft Store üzerinden alabilirsiniz.";
+      const message =
+        "GpCode güncellemelerini Microsoft Store üzerinden alabilirsiniz.";
       if (op === "menu") return dialog.showMessageBox(win, { message });
       win.webContents.send("upgrade", { msg: message, ready: false });
     };
   }
   updater ??= require("electron-updater").autoUpdater;
+  const {
+    status,
+    failureMessage,
+  } = require("../../apps/desktop/update-status");
+  const publish = status(win);
+  let pending,
+    failed = false;
   let manual = false,
     ready = false,
     busy = false,
     dialogOpen = false;
-  const show = (msg) => {
-    if (!win.isDestroyed()) win.webContents.send("upgrade", { msg, ready });
-  };
+  const show = (msg, percent) => publish(msg, ready, pending, failed, percent);
   const finish = (msg) => {
     busy = false;
     show(msg);
@@ -47,38 +53,49 @@ function updates(
       dialogOpen = false;
     }
   };
+  // Use the release feed directly instead of relying on GitHub Atom parsing.
+  updater.setFeedURL?.({
+    provider: "generic",
+    url: releases + "/latest/download/",
+    useMultipleRangeRequest: false,
+  });
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = false;
   updater.allowPrerelease = false;
-  updater.on("update-not-available", () =>
-    finish("Güncel · " + app.getVersion()),
-  );
-  updater.on("update-available", (info) =>
-    show("İndiriliyor · " + info.version),
-  );
-  updater.on("download-progress", (progress) =>
-    show("İndiriliyor · %" + Math.round(progress.percent)),
+  updater.on("update-not-available", () => {
+    pending = undefined;
+    finish("Güncel · " + app.getVersion());
+  });
+  updater.on("update-available", (info) => {
+    pending = info.version;
+    show("İndiriliyor · " + pending);
+  });
+  updater.on("download-progress", ({ percent }) =>
+    show("İndiriliyor · %" + Math.round(percent), Math.round(percent)),
   );
   updater.on("update-downloaded", () => {
     ready = true;
     finish("Kuruluma hazır");
-    install().catch(() => {});
   });
-  const failure = () =>
-    finish(
-      "Güncelleme alınamadı. GitHub sürümlerini ve bağlantıyı kontrol edin.",
-    );
+  const failure = (error) => {
+    if (failed) return;
+    ready = false;
+    failed = true;
+    finish(failureMessage(error));
+  };
   updater.on("error", failure);
   async function check() {
     if (busy || ready) return;
     if (!app.isPackaged)
       return show("Otomatik güncelleme kurulu Windows sürümünde çalışır.");
+    failed = false;
     busy = true;
     show("Güncelleme aranıyor…");
     try {
-      await updater.checkForUpdates();
-    } catch {
-      failure();
+      const result = await updater.checkForUpdates();
+      await result?.downloadPromise;
+    } catch (error) {
+      failure(error);
     }
   }
   win.webContents.once("did-finish-load", check);

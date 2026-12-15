@@ -27,11 +27,17 @@ $("#theme").value = localStorage.getItem("atelier-theme") || "day";
 $("#size").value = localStorage.getItem("size") || 14;
 $("#theme").onchange = $("#size").oninput = applyTheme;
 applyTheme();
-gp.upgrade(({ msg, ready }) => {
+const updateNotice = button("", () => gp.send("updates", { op: "menu" }));
+updateNotice.hidden = true;
+$("#release").closest("details").before(updateNotice);
+gp.upgrade(({ msg, ready, next, failed }) => {
+  updateNotice.hidden = !next;
+  updateNotice.textContent = "1 yeni güncelleme · " + (ready ? "Yükle" : failed ? "Tekrar dene" : msg);
+  updateNotice.title = msg;
   $("#release").textContent = msg;
   $("#install").hidden = !ready;
   $("#check").disabled = ready;
-  if (ready) $("#release").closest("details").open = true;
+
 });
 $("#install").onclick = () => gp.send("updates", { op: "install" });
 $("#check").onclick = () => gp.send("updates", { op: "check" });

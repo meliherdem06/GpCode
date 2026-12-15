@@ -108,7 +108,8 @@ async function main() {
         "DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin.",
         "Open the DMG and drag GpCode to Applications.",
       ].join("\n\n"),
-      "--latest",
+      // The Windows publishing job promotes the release once both feeds exist.
+      "--latest=false",
     );
     return;
   }
@@ -184,6 +185,20 @@ async function buildArchitecture(arch, id) {
   run("spctl", "--assess", "--type", "execute", "--verbose=2", app);
   progress("Güncelleme paketi hazırlanıyor");
   bundleZip(app, path.join(folder, files.zip));
+  // Check the archive users actually receive, including nested helper signatures.
+  const extracted = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "gp-verify-"));
+  try {
+    run("ditto", "-x", "-k", path.join(folder, files.zip), extracted);
+    const installed = path.join(extracted, "GpCode.app");
+    run("codesign", "--verify", "--deep", "--strict", "--verbose=2", installed);
+    const executable = path.join(installed, "Contents/MacOS/GpCode");
+    if (!require("../../apps/desktop/updates").verify({getPath: () => executable}))
+      throw Error("Installed ZIP failed the app's Developer ID verification");
+    run("xcrun", "stapler", "validate", installed);
+    progress("Extracted ZIP signature and notarization verified");
+  } finally {
+    fs.rmSync(extracted, {recursive:true, force:true});
+  }
   require("./distribution.cjs").metadata(folder, arch, version);
   fs.writeFileSync(
     path.join(folder, files.feed),

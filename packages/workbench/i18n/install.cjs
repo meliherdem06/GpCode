@@ -12,7 +12,8 @@ function installTurkish(assets) {
   let code = fs.readFileSync(file, "utf8");
   for (const [marker, prefix] of [
     ["zh:`中文（简体）`", "tr:`Türkçe`,"],
-    ["`zh`],src:[`src/**/*.{ts,tsx}`", "`tr`,"],
+    // The settings menu scrolls. Keep Turkish immediately after English.
+    ["`de`,`es`,`fr`,`ja`,`ko`", "`tr`,"],
     [
       '"./translations/zh.json":',
       '"./translations/tr.json":()=>import("./gpcode-tr.js"),',

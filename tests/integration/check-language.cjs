@@ -5,7 +5,15 @@ module.exports = async function checkLanguage(page) {
       .locator('[aria-label="' + label + '"]')
       .first()
       .click();
-    await page.getByRole("option", { name: option, exact: true }).click();
+    const item = page.getByRole("option", { name: option, exact: true });
+    await item.waitFor();
+    if (option === "Türkçe") {
+      const options = await page.getByRole("option").allTextContents();
+      const index = options.findIndex(label => label.trim() === "Türkçe");
+      if (index < 0 || index > 2)
+        throw Error("Türkçe should be visible near the top of General > Language");
+    }
+    await item.click();
   }
   const settings = (name) =>
     page.getByRole("button", { name, exact: true }).first();

@@ -97,3 +97,9 @@ jobs:
           sha256sum "$exe" "$exe.blockmap" latest.yml >> Windows-build.txt
           gh release upload "$tag" "$exe" "$exe.blockmap" Windows-build.txt
           gh release upload "$tag" latest.yml
+          # Promote only when both Mac ZIPs and the Windows installer are available.
+          gh release view "$tag" --json assets | jq -e --arg version "$version" '
+            [.assets[].name] as $files |
+            ["gpcode-arm64-mac.yml","gpcode-x64-mac.yml","GpCode-\($version)-darwin-arm64.zip","GpCode-\($version)-darwin-x64.zip","latest.yml"] - $files == []'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          gh release edit "$tag" --latest
