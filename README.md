@@ -6,11 +6,11 @@
 
 <h1 align="center">GpCode</h1>
 
-<p align="center">An open-source workspace for coding agents on your Mac.</p>
+<p align="center">An open-source workspace for coding agents on macOS and Windows.</p>
 
 <p align="center">
   <a href="https://github.com/meliherdem06/GpCode/releases/latest"><strong>Download</strong></a> ·
-  <a href="https://github.com/meliherdem06/GpCode-Windows/releases/latest">Windows</a> ·
+  <a href="https://github.com/meliherdem06/GpCode/releases/latest">Windows</a> ·
   <a href="#command-line">CLI</a> ·
   <a href="./docs/README.md">Türkçe</a> ·
   <a href="#documentation">Docs</a> ·
@@ -25,7 +25,7 @@
 
 GpCode keeps your project, coding agents and developer tools in one window. Ask Codex to make a change, review the diff, then open the iPhone Simulator next to the conversation.
 
-On Apple Silicon, you can use Codex, Claude Code and other supported agents through the same workspace. Intel Macs use the Atölye interface.
+On Apple Silicon and Windows x64, you can use Codex, Claude Code and other supported agents through the same workspace. Intel Macs use the Atölye interface.
 
 ## What you get
 
@@ -43,11 +43,11 @@ On Apple Silicon, you can use Codex, Claude Code and other supported agents thro
 | --- | --- |
 | macOS · Apple Silicon (M series) | [Mac release · choose arm64](https://github.com/meliherdem06/GpCode/releases/latest) |
 | macOS · Intel | [Mac release · choose x64](https://github.com/meliherdem06/GpCode/releases/latest) |
-| Windows · x64 | [Windows release · choose the EXE](https://github.com/meliherdem06/GpCode-Windows/releases/latest) |
+| Windows · x64 | [Windows release · choose the EXE](https://github.com/meliherdem06/GpCode/releases/latest) |
 
-**EN** — Open the DMG and drag GpCode to Applications. For versions before 1.0, unzip the archive first.
+**EN** — On Windows, run the x64 EXE. On Mac, open the DMG and drag GpCode to Applications. For versions before 1.0, unzip the archive first.
 
-**TR** — DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin. 1.0 öncesi sürümlerde önce ZIP’i açın.
+**TR** — Windows’ta x64 EXE’yi çalıştırın. Mac’te DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin. 1.0 öncesi sürümlerde önce ZIP’i açın.
 
 ### Command line
 
@@ -68,10 +68,10 @@ In Atölye, open **Telefon** and scan the pairing QR code with your phone. The [
 
 ### Sign in to an agent
 
-On Apple Silicon, open **Settings → Providers**, select Codex and sign in with ChatGPT. To access older chats and profiles, choose **GpCode → Önceki sohbetler ve hesaplar**.
+On Apple Silicon and Windows x64, open **Settings → Providers**, select Codex and sign in with ChatGPT. To access older chats and profiles, choose **GpCode → Önceki sohbetler ve hesaplar**.
 
 > [!IMPORTANT]
-> New threads in the Apple Silicon workspace default to **Full access**. Agents can run commands and edit files without confirmation. Change **Permissions** in the model menu or disable device access in **Settings → Devices**.
+> New threads in the shared workspace default to **Full access**. Agents can run commands and edit files without confirmation. Change **Permissions** in the model menu or disable device access in **Settings → Devices**.
 
 ## What does it cost?
 
@@ -81,13 +81,23 @@ GpCode is free and open source. You use your own provider accounts. Each provide
 
 - [Türkçe kullanım kılavuzu](./docs/README.md)
 - [Build, sign and publish for macOS](./platforms/macos/README.md)
-- [Windows project](https://github.com/meliherdem06/GpCode-Windows)
+- [Repository layout, Windows builds and testing](./docs/development.md)
+
+## Repository layout
+
+| Folder | Purpose |
+| --- | --- |
+| [apps](./apps) | Desktop entry point, browser UI and CLI |
+| [packages/core](./packages/core) | Accounts, quota, models, projects, Git, devices and terminal |
+| [packages/workbench](./packages/workbench) | Local server, shared client, branding and window sharing |
+| [platforms](./platforms) | Native helpers, macOS DMG and Windows NSIS packaging |
+| [tests](./tests) | Unit and integration suites |
 
 ## Contributing
 
-[Report a bug](https://github.com/meliherdem06/GpCode/issues/new) with your macOS version, Mac chip, GpCode version and steps to reproduce it. Remove credentials and private project details from logs and screenshots.
+[Report a bug](https://github.com/meliherdem06/GpCode/issues/new) with your OS version, processor, GpCode version and steps to reproduce it. Remove credentials and private project details from logs and screenshots.
 
-To run from source on a Mac with Xcode and Node.js 24, run these commands in a local checkout.
+Use Node.js 24. On Mac, install Xcode. On Windows x64, use PowerShell and the .NET Framework 4.8 desktop tools. From the repository root, run the following commands.
 
 ```sh
 npm ci

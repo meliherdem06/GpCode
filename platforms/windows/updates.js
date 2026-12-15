@@ -5,7 +5,8 @@ function updates(
 ) {
   const { app, shell, dialog } = api;
   const releases = "https://github.com/meliherdem06/GpCode/releases";
-  let ready = false,
+  let manual = false,
+    ready = false,
     busy = false,
     dialogOpen = false;
   const show = (msg) => {
@@ -14,6 +15,9 @@ function updates(
   const finish = (msg) => {
     busy = false;
     show(msg);
+    if (manual && !ready && !win.isDestroyed())
+      dialog.showMessageBox(win, { message: msg }).catch(() => {});
+    manual = false;
   };
   const install = async () => {
     if (!ready || dialogOpen || win.isDestroyed()) return;
@@ -69,11 +73,17 @@ function updates(
   win.webContents.once("did-finish-load", check);
   const timer = setInterval(check, 6 * 3600000);
   win.once("closed", () => clearInterval(timer));
-  return (op) =>
-    op === "releases"
-      ? shell.openExternal(releases)
-      : op === "install" || (op==="menu"&&ready)
-        ? install()
-        : check();
+  return (op) => {
+    if (op === "releases") return shell.openExternal(releases);
+    if (op === "install" || ready) return install();
+    if (op === "menu") {
+      if (busy)
+        return dialog.showMessageBox(win, {
+          message: "Güncelleme denetimi veya indirme devam ediyor.",
+        });
+      manual = true;
+    }
+    return check();
+  };
 }
 module.exports = { updates };

@@ -9,7 +9,9 @@ function windows(result) {
   const all = result.rateLimitsByLimitId;
   const limits =
     all && Object.keys(all).length
-      ? Object.entries(all).map(([id, limit]) => limit && ({ ...limit, limitId: limit.limitId || id }))
+      ? Object.entries(all).map(
+          ([id, limit]) => limit && { ...limit, limitId: limit.limitId || id },
+        )
       : [result.rateLimits];
   return limits.filter(Boolean).flatMap((l) =>
     ["primary", "secondary", "individualLimit"].flatMap((k) => {
@@ -118,9 +120,11 @@ class Client {
     const env = {
       ...process.env,
       CODEX_HOME: home,
-      PATH: process.platform==="win32" ? process.env.PATH :
-        process.env.PATH +
-        ":/opt/homebrew/bin:/usr/local/bin:/Applications/Codex.app/Contents/Resources",
+      PATH:
+        process.platform === "win32"
+          ? process.env.PATH
+          : process.env.PATH +
+            ":/opt/homebrew/bin:/usr/local/bin:/Applications/Codex.app/Contents/Resources",
     };
     for (const k of ["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN"])
       delete env[k];
@@ -140,7 +144,9 @@ class Client {
         env.PATH,
       ].join(":");
     const child = (this.child = launch(
-      bundled ? path.join(bundled, "bin/codex") : require("../../platforms/windows/platform").codexCommand(env),
+      bundled
+        ? path.join(bundled, "bin/codex")
+        : require("../../platforms/windows/platform").codexCommand(env),
       [
         "app-server",
         "-c",
@@ -148,7 +154,7 @@ class Client {
         "-c",
         'cli_auth_credentials_store="file"',
       ],
-      { cwd, env, stdio: ["pipe", "pipe", "ignore"] },
+      { cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "ignore"] },
     ));
     child.once("error", () => this.fail("Codex CLI bulunamadı."));
     child.once("exit", () => this.fail("Codex kapandı."));

@@ -101,7 +101,10 @@ test("installer provides native tools with no system Node, Git or Codex", () => 
   const root = "C:\\GpCode Test\\resources";
   require("../../platforms/windows/platform").useBundledTools(root, env);
   const exe = root + "\\tools\\codex\\bin\\codex.exe";
-  assert.equal(codexCommand(env, file => file === exe, "win32", "x64"), exe);
+  assert.equal(
+    codexCommand(env, (file) => file === exe, "win32", "x64"),
+    exe,
+  );
   assert.ok(env.Path.includes(root + "\\tools\\git\\cmd;"));
   assert.ok(env.Path.endsWith("C:\\Windows\\System32"));
   const { nsis } = require("../../platforms/windows/builder.cjs");

@@ -21,8 +21,10 @@ test("updater reconstructs the full ZIP using only changed HTTP ranges", async (
       file = path.join(dir, f.zip);
     fs.writeFileSync(path.join(dir, "version"), version);
     require("node:child_process").execFileSync(
-      process.platform==="win32"?"7z":"zip",
-      process.platform==="win32"?["a","-tzip","-mx=0",file,"version","runtime"]:["-q", "-0", file, "version", "runtime"],
+      process.platform === "win32" ? "7z" : "zip",
+      process.platform === "win32"
+        ? ["a", "-tzip", "-mx=0", file, "version", "runtime"]
+        : ["-q", "-0", file, "version", "runtime"],
       { cwd: dir },
     );
     metadata(dir, "arm64", version);

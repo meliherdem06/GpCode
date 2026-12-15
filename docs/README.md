@@ -2,7 +2,13 @@
 
 [Kurulum ve indirme](../README.md#install)
 
-## GpCode 1.1.0 · Apple Silicon
+## GpCode 1.1.1 · Apple Silicon ve Windows x64
+
+İki sistem aynı masaüstü arayüzünü ve proje kodunu kullanır. Windows kurulumu için GpCode sürümlerinden x64 EXE’yi çalıştırın. Önceki Windows kurulumunun profilleri aynı kullanıcı dizininde kalır. Intel Mac’te Atölye kullanılır.
+
+Windows’ta PowerShell terminali, Windows erişilebilirlik denetimleri ve Android SDK kullanılabilir. iPhone simülatörü için macOS, Xcode ve bir iOS çalışma zamanı gerekir. Windows’ta Android Studio ile bir sanal cihaz oluşturun. Android SDK konumunu gerektiğinde ANDROID_HOME değişkeniyle belirtin.
+
+[Depo düzeni, derleme ve testler](development.md)
 
 GpCode, [T3 Code 0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) tabanlı bağımsız bir uygulamadır. T3 Tools ile bağlantısı yoktur. İstemci ve yerel sunucu [MIT lisansıyla](../LICENSE-T3-Code) dağıtılır.
 

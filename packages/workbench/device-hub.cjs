@@ -1,4 +1,4 @@
-// Use the iOS server from T3 Code's pinned Expo Device Hub. No runtime npm install.
+// Use the device server from T3 Code's pinned Expo Device Hub. No runtime npm install.
 const fs = require("node:fs"),
   path = require("node:path"),
   { execFileSync } = require("node:child_process"),
@@ -8,8 +8,18 @@ module.exports = function bundle(dest, arch) {
   const cache = path.resolve(__dirname, "../../.native");
   fs.mkdirSync(cache, { recursive: true });
   const tgz = path.join(cache, "expo-device-hub-" + version + ".tgz");
-  if(!fs.existsSync(tgz)&&process.platform==="win32"){
-    execFileSync(process.execPath,[process.env.npm_execpath,"pack","--silent","--ignore-scripts","expo-device-hub@"+version],{cwd:cache});
+  if (!fs.existsSync(tgz) && process.platform === "win32") {
+    execFileSync(
+      process.execPath,
+      [
+        process.env.npm_execpath,
+        "pack",
+        "--silent",
+        "--ignore-scripts",
+        "expo-device-hub@" + version,
+      ],
+      { cwd: cache },
+    );
   }
   if (!fs.existsSync(tgz))
     execFileSync(
@@ -50,14 +60,17 @@ module.exports = function bundle(dest, arch) {
   // availability filter, but make first boot possible directly in the panel.
   const entry = path.join(dest, "dist/server/index.mjs");
   const src = fs.readFileSync(entry, "utf8");
-  const marker = "lastUsedAt: latestTimestamp(device.lastUsedAt, device.lastBootedAt)";
-  if (src.split(marker).length !== 2) throw Error("Unexpected Simulator listing");
+  const marker =
+    "lastUsedAt: latestTimestamp(device.lastUsedAt, device.lastBootedAt)";
+  if (src.split(marker).length !== 2)
+    throw Error("Unexpected Simulator listing");
   fs.writeFileSync(entry, src.replace(marker, marker + " ?? 0"));
-  // Only JS imports from the Android router are needed to load the shared entry point.
+  // Preserve the Android streaming components on Windows.
   const emu = path.join(dest, "vendor/serve-emu/dist");
-  if(arch!=="win32-x64") for (const f of fs.readdirSync(emu, { recursive: true }))
-    if (!f.endsWith(".js") && fs.statSync(path.join(emu, f)).isFile())
-      fs.unlinkSync(path.join(emu, f));
+  if (arch !== "win32-x64")
+    for (const f of fs.readdirSync(emu, { recursive: true }))
+      if (!f.endsWith(".js") && fs.statSync(path.join(emu, f)).isFile())
+        fs.unlinkSync(path.join(emu, f));
   fs.writeFileSync(
     path.join(dest, "package.json"),
     JSON.stringify({ name: "expo-device-hub", version, type: "module" }),

@@ -76,9 +76,16 @@ async function signIn(id) {
   if (active !== id || !mode || c.state.connected) return;
   await c.login((url) => require("electron").shell.openExternal(url));
 }
-if(process.platform==="win32"){const root=require("../../platforms/windows/platform").dataRoot();fs.mkdirSync(root,{recursive:true});app.setPath("userData",root);}
+if (process.platform === "win32") {
+  const root = require("../../platforms/windows/platform").dataRoot();
+  fs.mkdirSync(root, { recursive: true });
+  app.setPath("userData", root);
+}
 if (process.platform === "win32" && app.isPackaged)
-  require("../../platforms/windows/platform").useBundledTools(process.resourcesPath,process.env);
+  require("../../platforms/windows/platform").useBundledTools(
+    process.resourcesPath,
+    process.env,
+  );
 if (process.platform === "darwin")
   process.env.PATH += ":/opt/homebrew/bin:/usr/local/bin";
 const remote = require("../../packages/core/remote");
@@ -147,25 +154,47 @@ function scheduleQuota() {
   quotaScheduled = true;
   queueMicrotask(() => {
     quotaScheduled = false;
-    if (!mode || !project || !win || win.isDestroyed() || link || starting) return;
+    if (!mode || !project || !win || win.isDestroyed() || link || starting)
+      return;
     const current = clients.get(active);
     if (!current || current !== project.active || current.device) return;
     const model = current.state.model;
-    const accounts = profiles.flatMap(p => {
+    const accounts = profiles.flatMap((p) => {
       const c = clients.get(p.id);
-      if (!p.enabled || p.provider || !c || c.dead || c.folder !== project.folder) return [];
+      if (
+        !p.enabled ||
+        p.provider ||
+        !c ||
+        c.dead ||
+        c.folder !== project.folder
+      )
+        return [];
       const s = c.state;
       if (!s.connected || !s.quotaEmail || s.loadingModels) return [];
-      return [{
-        id: p.id, label: p.label, email: s.quotaEmail, checked: s.checked,
-        windows: s.limits.filter(w => w.bucket === "codex"),
-        ready: !s.busy && !s.plan && !c.device && !s.queue.length &&
-          !s.jobs.some(job => job.status === "running") &&
-          s.models.some(m => m.id === model),
-      }];
+      return [
+        {
+          id: p.id,
+          label: p.label,
+          email: s.quotaEmail,
+          checked: s.checked,
+          windows: s.limits.filter((w) => w.bucket === "codex"),
+          ready:
+            !s.busy &&
+            !s.plan &&
+            !c.device &&
+            !s.queue.length &&
+            !s.jobs.some((job) => job.status === "running") &&
+            s.models.some((m) => m.id === model),
+        },
+      ];
     });
-    const action = quotaAction(accounts, active, model,
-      blocked() || current.state.plan, quotaMemory);
+    const action = quotaAction(
+      accounts,
+      active,
+      model,
+      blocked() || current.state.plan,
+      quotaMemory,
+    );
     if (!action) return;
     if (action.target) {
       try {
@@ -174,7 +203,10 @@ function scheduleQuota() {
           throw Error("Account unavailable");
         clients.get(active).choose(model);
       } catch {
-        win.webContents.send("quota", "Kota bitti. Hesap değiştirilemedi. Hesapları kontrol et.");
+        win.webContents.send(
+          "quota",
+          "Kota bitti. Hesap değiştirilemedi. Hesapları kontrol et.",
+        );
         return;
       }
     }
@@ -588,7 +620,8 @@ async function command(event, op, data) {
       throw Error("Bu işlem Codex gerektiriyor.");
     if (op === "cx-effort")
       return require("../../packages/core/reasoning").select(c, data.effort);
-    if (op === "cx-compact") return require("../../packages/core/compact").compact(c);
+    if (op === "cx-compact")
+      return require("../../packages/core/compact").compact(c);
     if ((c.provider || c.state.compacting) && op === "cx-stop") {
       c.controller?.abort();
       return;
@@ -726,7 +759,10 @@ app.whenReady().then(() => {
   active = initial?.id;
   const folder = initial?.folder;
   if (
-    require("../../packages/workbench/runtime").supported(process.platform,process.arch) &&
+    require("../../packages/workbench/runtime").supported(
+      process.platform,
+      process.arch,
+    ) &&
     app.isPackaged &&
     !process.argv.includes("--gp-archive")
   ) {
@@ -762,7 +798,11 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   browser = require("./desktop").preview(win);
   upgrade = require("./updates").updates(win);
-  voice = (process.platform==="win32"?require("../../platforms/windows/voice"):require("./voice")).setup(win);
+  voice = (
+    process.platform === "win32"
+      ? require("../../platforms/windows/voice")
+      : require("./voice")
+  ).setup(win);
   ipcMain.handle("command", command);
   win.on("resize", layout);
   win.on("closed", () => app.quit());
@@ -801,5 +841,5 @@ app.whenReady().then(() => {
     warm(p);
     if (p.enabled || p.id === active) connect(p.id);
   }
-  win.loadFile(path.join(__dirname,"index.html"));
+  win.loadFile(path.join(__dirname, "index.html"));
 });

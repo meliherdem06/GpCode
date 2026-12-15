@@ -80,7 +80,12 @@ function prepare(base, resources, profiles) {
     if (old?.isSymbolicLink() && fs.readlinkSync(link) !== target)
       fs.unlinkSync(link);
     if (!old || old.isSymbolicLink()) {
-      if (!fs.existsSync(link)) fs.symlinkSync(target, link, process.platform==="win32"?"junction":"dir");
+      if (!fs.existsSync(link))
+        fs.symlinkSync(
+          target,
+          link,
+          process.platform === "win32" ? "junction" : "dir",
+        );
       fs.writeFileSync(path.join(dest, ".install-complete"), version + "\n");
     }
   }
@@ -167,7 +172,6 @@ async function start({
     T3CODE_TELEMETRY_ENABLED: "false",
     T3CODE_HOME: base,
     T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD: cwd === folder ? "true" : "false",
-
   };
   for (const k of [
     "ELECTRON_RUN_AS_NODE",
@@ -187,9 +191,12 @@ async function start({
     env.GPCODE_COMPUTER_URL = computerTransport.url;
     env.GPCODE_COMPUTER_AUTHORIZATION = computerTransport.headers[0].value;
   }
-  const launch=require("./runtime").launchOptions(resources,env);
-  const child=spawn(launch.exe,["--bootstrap-fd",String(launch.fd)],{
-    cwd,env,windowsHide:true,stdio:launch.stdio,
+  const launch = require("./runtime").launchOptions(resources, env);
+  const child = spawn(launch.exe, ["--bootstrap-fd", String(launch.fd)], {
+    cwd,
+    env,
+    windowsHide: true,
+    stdio: launch.stdio,
   });
   let failed;
   child.on("error", (e) => (failed = e));
@@ -358,8 +365,11 @@ async function launch(opts) {
   const update = require("../../apps/desktop/updates").updates(win);
   const { configureAbout, helpMenu } = require("../../apps/desktop/about");
   configureAbout(app);
-  const windows=process.platform==="win32";
-  const helper = path.join(opts.resources,windows?"tools/GpComputerUse.exe":"../Helpers/GpComputerUse");
+  const windows = process.platform === "win32";
+  const helper = path.join(
+    opts.resources,
+    windows ? "tools/GpComputerUse.exe" : "../Helpers/GpComputerUse",
+  );
   let computer,
     selectingWindow = false;
   const askForWindow = async () => {
@@ -367,7 +377,8 @@ async function launch(opts) {
     selectingWindow = true;
     try {
       const needsScreenAccess =
-        !windows && systemPreferences.getMediaAccessStatus("screen") === "not-determined";
+        !windows &&
+        systemPreferences.getMediaAccessStatus("screen") === "not-determined";
       const sources = await desktopCapturer.getSources({
         types: ["window"],
         thumbnailSize: {
@@ -383,10 +394,13 @@ async function launch(opts) {
       }
       if (
         !windows.length ||
-        !windows && systemPreferences.getMediaAccessStatus("screen") !== "granted"
+        (!windows &&
+          systemPreferences.getMediaAccessStatus("screen") !== "granted")
       )
         throw Error(
-          windows?"Paylaşmak istediğin pencereyi aç.":"Paylaşmak istediğin pencereyi aç ve macOS ayarlarında GpCode’a Ekran Kaydı izni ver.",
+          windows
+            ? "Paylaşmak istediğin pencereyi aç."
+            : "Paylaşmak istediğin pencereyi aç ve macOS ayarlarında GpCode’a Ekran Kaydı izni ver.",
         );
 
       Menu.buildFromTemplate(
@@ -405,7 +419,8 @@ async function launch(opts) {
               });
               if (response !== 1 || win.isDestroyed()) return;
               await computer.share(id, label);
-              if(!windows)systemPreferences.isTrustedAccessibilityClient(true);
+              if (!windows)
+                systemPreferences.isTrustedAccessibilityClient(true);
               setMenu();
             } catch (error) {
               dialog.showErrorBox("Bilgisayar kullanımı", error.message);
@@ -422,7 +437,7 @@ async function launch(opts) {
   const setMenu = () =>
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
-        ...(windows?[]:[{ role: "appMenu" }]),
+        ...(windows ? [] : [{ role: "appMenu" }]),
         { role: "editMenu" },
         { role: "viewMenu" },
         {
@@ -558,8 +573,9 @@ async function launch(opts) {
   try {
     let computerTransport;
     if (
-      (windows || (process.platform === "darwin" &&
-      Number(require("node:os").release().split(".")[0]) >= 23)) &&
+      (windows ||
+        (process.platform === "darwin" &&
+          Number(require("node:os").release().split(".")[0]) >= 23)) &&
       fs.existsSync(helper)
     ) {
       computer = require("./computer-use").computerUse(helper);

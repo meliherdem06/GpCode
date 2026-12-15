@@ -12,7 +12,9 @@ async function main() {
     );
   const root =
     process.env.GPCODE_DATA ||
-    (process.platform==="win32"?require("../../platforms/windows/platform").dataRoot():path.join(os.homedir(), "Library/Application Support/gpcode"));
+    (process.platform === "win32"
+      ? require("../../platforms/windows/platform").dataRoot()
+      : path.join(os.homedir(), "Library/Application Support/gpcode"));
   const file = path.join(root, "profiles.json"),
     selection = path.join(root, "cli-profile");
   const accounts = fs.existsSync(file)

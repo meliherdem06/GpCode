@@ -6,9 +6,15 @@ const path = require("node:path"),
 const sdk =
   process.env.ANDROID_HOME ||
   process.env.ANDROID_SDK_ROOT ||
-  (process.platform==="win32"?path.join(process.env.LOCALAPPDATA||os.homedir(),"Android","Sdk"):path.join(os.homedir(), "Library/Android/sdk"));
+  (process.platform === "win32"
+    ? path.join(process.env.LOCALAPPDATA || os.homedir(), "Android", "Sdk")
+    : path.join(os.homedir(), "Library/Android/sdk"));
 const tool = (dir, name) => {
-  const p = path.join(sdk, dir, process.platform==="win32"?name+".exe":name);
+  const p = path.join(
+    sdk,
+    dir,
+    process.platform === "win32" ? name + ".exe" : name,
+  );
   return fs.existsSync(p) ? p : name;
 };
 const adb = tool("platform-tools", "adb"),
@@ -16,7 +22,8 @@ const adb = tool("platform-tools", "adb"),
 async function run(file, args, opts = {}) {
   return (
     await promisify(execFile)(file, args, {
-      windowsHide:true,timeout: 15000,
+      windowsHide: true,
+      timeout: 15000,
       maxBuffer: 16 * 1024 * 1024,
       encoding: "utf8",
       ...opts,
@@ -28,38 +35,47 @@ async function discover(exec = run) {
   iosHost.refresh();
   const devices = [],
     warnings = [];
-  if(process.platform==="darwin"||exec!==run) try {
-    const { devices: groups } = JSON.parse(
-      exec === run
-        ? await iosHost.list()
-        : await exec("xcrun", ["simctl", "list", "devices", "available", "-j"]),
-    );
-    for (const [runtime, list] of Object.entries(groups))
-      if (runtime.includes("iOS"))
-        for (const d of list)
-          devices.push({
-            kind: "ios",
-            id: d.udid,
-            label:
-              d.name + " · " + runtime.split("iOS-").pop().replaceAll("-", "."),
-            on: d.state === "Booted",
-          });
-    if (!devices.length)
-      warnings.push(
-        "Xcode → Settings → Components bölümünden iOS runtime indir ve bir Simulator oluştur.",
+  if (process.platform === "darwin" || exec !== run)
+    try {
+      const { devices: groups } = JSON.parse(
+        exec === run
+          ? await iosHost.list()
+          : await exec("xcrun", [
+              "simctl",
+              "list",
+              "devices",
+              "available",
+              "-j",
+            ]),
       );
-  } catch (e) {
-    warnings.push(
-      e.message.startsWith("Xcode bulunamadı")
-        ? e.message
-        : e.killed
-          ? "Simulator cihaz listesi zaman aşımına uğradı. Xcode’u açıp Yenile’ye bas."
-          : "Xcode Simulator listesi okunamadı. " +
-            String(e.stderr || e.message)
-              .trim()
-              .slice(-300),
-    );
-  }
+      for (const [runtime, list] of Object.entries(groups))
+        if (runtime.includes("iOS"))
+          for (const d of list)
+            devices.push({
+              kind: "ios",
+              id: d.udid,
+              label:
+                d.name +
+                " · " +
+                runtime.split("iOS-").pop().replaceAll("-", "."),
+              on: d.state === "Booted",
+            });
+      if (!devices.length)
+        warnings.push(
+          "Xcode → Settings → Components bölümünden iOS runtime indir ve bir Simulator oluştur.",
+        );
+    } catch (e) {
+      warnings.push(
+        e.message.startsWith("Xcode bulunamadı")
+          ? e.message
+          : e.killed
+            ? "Simulator cihaz listesi zaman aşımına uğradı. Xcode’u açıp Yenile’ye bas."
+            : "Xcode Simulator listesi okunamadı. " +
+              String(e.stderr || e.message)
+                .trim()
+                .slice(-300),
+      );
+    }
   const running = new Set();
   try {
     for (const [, id] of (await exec(adb, ["devices"])).matchAll(

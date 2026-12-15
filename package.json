@@ -5,7 +5,7 @@
   "main": "apps/desktop/main.js",
   "scripts": {
     "start": "node scripts/start.cjs",
-    "test": "node --test \"tests/*/*.test.js\"",
+    "test": "node scripts/test.cjs",
     "mac": "electron-packager . GpCode --platform=darwin --arch=arm64,x64 --out=dist --overwrite --app-bundle-id=com.gpcode.desktop --no-asar --ignore='^/node_modules/node-pty/(build|prebuilds/win32)' --ignore='^/[^/]+[.]test[.]js$' --ignore='^/node_modules/ace-builds/(src|src-min|src-noconflict)/' --ignore='^/(\\.native|platforms/macos|platforms/windows/(build|scripts)|node_modules/@gpcode|tests|scripts|docs|dist)(/|$)|^/\\.env|\\.(p12|p8|pem|key|provisionprofile)$' --ignore='^/\\.(github|npmrc|netrc|ssh)(/|$)' --icon=platforms/macos/GpCode.icns",
     "postinstall": "node scripts/prepare-pty.js",
     "premac": "node scripts/prepare-pty.js",
@@ -14,8 +14,8 @@
     "release:mac": "node platforms/macos/release.cjs",
     "publish:mac": "node platforms/macos/release.cjs --publish",
     "ship:mac": "gh auth status --hostname github.com && npm run release:mac && npm run publish:mac",
-    "test:unit": "node --test \"tests/unit/*.test.js\"",
-    "test:integration": "node --test \"tests/integration/*.test.js\"",
+    "test:unit": "node scripts/test.cjs unit",
+    "test:integration": "node scripts/test.cjs integration",
     "win": "node platforms/windows/build.cjs",
     "win:dir": "node platforms/windows/build.cjs --dir"
   },

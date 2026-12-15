@@ -26,16 +26,26 @@ test(
           (account, key, text) => {
             assert.equal(account, "one");
             if (text === null)
-              return log.includes("28 99")
+              return log.includes(
+                process.platform === "win32" ? "GP42" : "28 99",
+              )
                 ? resolve()
-                : reject(Error("No stty result"));
+                : reject(Error("Shell did not return the expected result"));
             log += text;
+            // ConPTY asks the terminal to report the cursor before reading input.
+            if (process.platform === "win32" && text.includes("\x1b[6n"))
+              send("one", "input", { text: "\x1b[1;1R" });
           },
         );
       send("one", "start");
       send("two", "input", { text: "echo CROSS_ACCOUNT\r" });
       send("one", "resize", { cols: 99, rows: 28 });
-      send("one", "input", { text:process.platform==="win32"?'Write-Output ("{0} {1}" -f $Host.UI.RawUI.WindowSize.Height,$Host.UI.RawUI.WindowSize.Width); exit\r':"stty size; exit\r" });
+      send("one", "input", {
+        text:
+          process.platform === "win32"
+            ? 'Write-Output ("GP"+(40+2)); exit\r'
+            : "stty size; exit\r",
+      });
     });
     assert.doesNotMatch(log, /CROSS_ACCOUNT/);
   },
@@ -80,7 +90,9 @@ test("CLI switches only its own selected profile", () => {
       ]),
     );
     cmd("switch", "2");
-    const accounts = require("node:util").stripVTControlCharacters(cmd("accounts"));
+    const accounts = require("node:util").stripVTControlCharacters(
+      cmd("accounts"),
+    );
     assert.match(accounts, /^\* 2 Two$/m);
   } finally {
     fs.rmSync(dir, { recursive: true });
@@ -91,7 +103,11 @@ test("project file view cannot follow a path outside the selected directory", as
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gp-files-"));
   t.after(() => fs.rmSync(dir, { recursive: true }));
   fs.writeFileSync(path.join(dir, "test.txt"), "ok");
-  fs.symlinkSync(os.tmpdir(), path.join(dir, "outside"),process.platform==="win32"?"junction":"dir");
+  fs.symlinkSync(
+    os.tmpdir(),
+    path.join(dir, "outside"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
   const read = (file) =>
     work(null, { folder: dir }, dir, { kind: "file", file });
   assert.deepEqual(await read("test.txt"), { text: "ok" });

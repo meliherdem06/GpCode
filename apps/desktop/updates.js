@@ -29,8 +29,8 @@ function manifest(arch, version) {
   };
 }
 function updates(win, api = require("electron"), signed = verify) {
-  if(process.platform==="win32" && api===require("electron"))
-    return require("../../platforms/windows/updates").updates(win,api);
+  if (process.platform === "win32" && api === require("electron"))
+    return require("../../platforms/windows/updates").updates(win, api);
   const { app, dialog, net, shell } = api;
   const differential =
     process.platform === "darwin" &&

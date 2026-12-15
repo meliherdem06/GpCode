@@ -22,8 +22,10 @@ function terminal(id, cwd, home, op, d, emit) {
     ])
       delete env[k];
     const pty = require("node-pty").spawn(
-      process.platform==="win32"?require("../../platforms/windows/platform").powershell():os.userInfo().shell || "/bin/zsh",
-      process.platform==="win32"?["-NoLogo","-NoProfile"]:["-l"],
+      process.platform === "win32"
+        ? require("../../platforms/windows/platform").powershell()
+        : os.userInfo().shell || "/bin/zsh",
+      process.platform === "win32" ? ["-NoLogo", "-NoProfile"] : ["-l"],
       { cwd, env, name: "xterm-256color", cols: 90, rows: 20 },
     );
     sessions.set(key, { id, pty });

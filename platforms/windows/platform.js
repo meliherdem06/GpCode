@@ -86,6 +86,8 @@ function useBundledTools(resources, env) {
     path.win32.join(tools, "codex", "codex-path"),
     path.win32.join(tools, "git", "cmd"),
     env[key],
-  ].filter(Boolean).join(";");
+  ]
+    .filter(Boolean)
+    .join(";");
 }
 module.exports = { useBundledTools, dataRoot, codexCommand, powershell };
