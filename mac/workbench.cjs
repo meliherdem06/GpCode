@@ -119,7 +119,16 @@ function patchClient(client) {
           anchor,
           anchor +
             `
- const gpSelect=Z.useRef(null),gpAttempt=Z.useRef(null);
+ const gpSelect=Z.useRef(null),gpAttempt=Z.useRef(null),gpList=Z.useRef(null);
+ gpList.current=p;
+ const gpEmpty=!a.devices.some(x=>x.platform==="ios"&&!x.physical);
+ Z.useEffect(()=>{
+ if(!window.gpWorkspace||!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||!gpEmpty)return;
+ const timers=[12000,35000,75000,135000,210000].map(ms=>setTimeout(()=>{
+ void gpList.current({environmentId:n,input:{}});
+ },ms));
+ return ()=>timers.forEach(clearTimeout);
+ },[n,e.visible,o,q,a.onboardingCompleted,e.surface.target,gpEmpty]);
  Z.useEffect(()=>{
  if(!e.visible||!o||q||!a.onboardingCompleted||e.surface.target||C||w||!gpSelect.current)return;
  const key=b+":"+e.surface.id;

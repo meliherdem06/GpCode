@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Initialize CoreSimulator while packaging
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          (xcrun simctl list devices available -j > "$RUNNER_TEMP/phones.json" 2> "$RUNNER_TEMP/sim.log") </dev/null &
       - run: npm ci
       - run: npm test
       - run: npm run mac
@@ -47,6 +52,11 @@ jobs:
         run: node mac/check-sign.cjs
       - name: Check signed Apple Silicon workspace and device runtimes
         run: node mac/check-workbench.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
+      - name: Wait for Xcode to finish preparing the runtime
+        timeout-minutes: 6
+        run: |
+          cat "$RUNNER_TEMP/sim.log"
+          time xcrun simctl list runtimes
       - name: Boot, preview, reopen and shut down an iPhone Simulator
         timeout-minutes: 12
         run: node mac/check-simulator.cjs "dist/GpCode-darwin-$(node -p process.arch)/GpCode.app/Contents/Resources/app"

@@ -43,6 +43,13 @@ module.exports = function bundle(dest, arch) {
     "1",
     ...files.map((f) => "package/" + f),
   ]);
+  // A freshly created Simulator has no boot timestamp. Preserve the iOS
+  // availability filter, but make first boot possible directly in the panel.
+  const entry = path.join(dest, "dist/server/index.mjs");
+  const src = fs.readFileSync(entry, "utf8");
+  const marker = "lastUsedAt: latestTimestamp(device.lastUsedAt, device.lastBootedAt)";
+  if (src.split(marker).length !== 2) throw Error("Unexpected Simulator listing");
+  fs.writeFileSync(entry, src.replace(marker, marker + " ?? 0"));
   // Only JS imports from the Android router are needed to load the shared entry point.
   const emu = path.join(dest, "vendor/serve-emu/dist");
   for (const f of fs.readdirSync(emu, { recursive: true }))
