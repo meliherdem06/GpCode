@@ -1,6 +1,6 @@
 {
   "name": "gpcode",
-  "version": "0.9.0",
+  "version": "1.0.0",
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -18,6 +18,7 @@
   "devDependencies": {
     "@electron/osx-sign": "^2.7.2",
     "@electron/packager": "^20.3.1",
+    "app-builder-bin": "4.2.0",
     "electron": "^45.7.0",
     "playwright-core": "1.66.0"
   },
@@ -29,6 +30,7 @@
     "ace-builds": "^1.45.2",
     "agent-device": "0.22.0",
     "diff": "^9.0.0",
+    "electron-updater": "6.8.11",
     "mediabunny": "1.55.3",
     "node-pty": "^1.1.0",
     "qrcode": "^1.5.4",

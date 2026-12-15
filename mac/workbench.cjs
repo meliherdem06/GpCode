@@ -52,13 +52,13 @@ function patchClient(client) {
     if (file.startsWith("assets/main-")) {
       src = src.replace(
         'r=(0,Q.jsx)(K_,{"aria-label":`T3`,className:`h-[1cap] w-auto shrink-0`})',
-        "r=(0,Q.jsx)(`img`,{src:`/apple-touch-icon.png`,alt:``,className:`h-[1cap] w-auto shrink-0`})",
+        "r=(0,Q.jsx)(`img`,{src:`/apple-touch-icon.png`,alt:``,width:28,height:28,style:{width:28,height:28},className:`shrink-0`})",
       );
     }
     if (file.startsWith("assets/ServerUpdateAction-"))
       src = src.replace(
         "(0,Z.jsx)(u4,{className:`h-3 w-auto shrink-0 text-foreground`",
-        "(0,Z.jsx)(`img`,{src:`/apple-touch-icon.png`,className:`h-3 w-auto shrink-0 text-foreground`",
+        "(0,Z.jsx)(`img`,{src:`/apple-touch-icon.png`,width:24,height:24,style:{width:24,height:24},className:`shrink-0`",
       );
     if (
       file.startsWith("assets/main-") ||

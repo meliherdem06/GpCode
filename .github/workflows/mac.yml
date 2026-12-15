@@ -50,6 +50,8 @@ jobs:
           node mac/check-login.cjs
       - name: Sign and verify both Mac bundles with a temporary ad hoc signature
         run: node mac/check-sign.cjs
+      - name: Mount compressed installer and verify drag-to-Applications layout
+        run: node mac/dmg.cjs dist/GpCode-darwin-arm64/GpCode.app
       - name: Check signed Apple Silicon workspace and device runtimes
         run: node mac/check-workbench.cjs dist/GpCode-darwin-arm64/GpCode.app/Contents/Resources
       - name: Wait for Xcode to finish preparing the runtime

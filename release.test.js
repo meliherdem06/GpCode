@@ -138,3 +138,58 @@ test("sign executable code and bundles, leave Electron resources sealed by the e
   }
   assert.throws(() => resourceOnly(path.join(dir, "missing")), /ENOENT/);
 });
+test("DMG and differential feeds stay architecture-specific and match the ZIP bytes", async (t) => {
+  const fs = require("node:fs"),
+    path = require("node:path"),
+    os = require("node:os");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gp dist "));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { metadata, configure } = require("./mac/distribution.cjs");
+  for (const arch of ["arm64", "x64"]) {
+    const f = names(arch, "1.0.0");
+    assert.equal(f.dmg, "GpCode-" + arch + ".dmg");
+    assert.equal(f.channel, "gpcode-" + arch + "-mac.yml");
+    configure(dir, arch);
+    const data = require("node:crypto").randomBytes(524288);
+    fs.writeFileSync(path.join(dir, f.zip), data);
+    metadata(dir, arch, "1.0.0");
+    const channel = JSON.parse(fs.readFileSync(path.join(dir, f.channel)));
+    assert.equal(channel.files[0].url, f.zip);
+    assert.equal(
+      channel.sha512,
+      require("node:crypto").createHash("sha512").update(data).digest("base64"),
+    );
+    const map = JSON.parse(
+      require("node:zlib").gunzipSync(fs.readFileSync(path.join(dir, f.map))),
+    );
+    assert.equal(
+      map.files[0].sizes.reduce((a, b) => a + b, 0),
+      data.length,
+    );
+  }
+});
+test("first update seeds a local cache and later updates reuse it", async (t) => {
+  const fs = require("node:fs"),
+    path = require("node:path"),
+    os = require("node:os");
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "gp seed "));
+  t.after(() => fs.rmSync(cacheDir, { recursive: true, force: true }));
+  let calls = 0;
+  for (let i = 0; i < 2; i++) {
+    await require("./delta").seed(
+      { getPath: () => "/Applications/GpCode.app/Contents/MacOS/GpCode" },
+      { getOrCreateDownloadHelper: async () => ({ cacheDir }) },
+      async (bin, args) => {
+        calls++;
+        if (calls === 1) assert.equal(args.at(-2), "/Applications/GpCode.app");
+        else
+          assert.equal(
+            bin,
+            "/Applications/GpCode.app/Contents/Resources/gp-blockmap",
+          );
+        fs.writeFileSync(args.at(-1), "test");
+      },
+    );
+  }
+  assert.equal(calls, 2);
+});

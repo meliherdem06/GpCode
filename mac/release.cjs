@@ -30,6 +30,28 @@ function digest(file) {
     .update(fs.readFileSync(file))
     .digest("hex");
 }
+function notarize(file) {
+  const result = JSON.parse(
+    read(
+      "xcrun",
+      "notarytool",
+      "submit",
+      file,
+      "--keychain-profile",
+      profile,
+      "--wait",
+      "--output-format",
+      "json",
+    ),
+  );
+  if (result.status !== "Accepted")
+    throw Error(
+      "Apple onayı alınamadı. xcrun notarytool log " +
+        result.id +
+        " --keychain-profile " +
+        profile,
+    );
+}
 async function main() {
   if (process.platform !== "darwin")
     throw Error("İmzalama için bu komutu Mac’te çalıştırın.");
@@ -38,8 +60,9 @@ async function main() {
   const commit = git("rev-parse", "HEAD");
   const arches = ["arm64", "x64"];
   const files = arches.flatMap((a) => {
-    const { zip, feed } = names(a, version);
-    return [zip, feed].map((name) => path.join(folder, name));
+    return Object.values(names(a, version)).map((name) =>
+      path.join(folder, name),
+    );
   });
   const sums = path.join(folder, "SHA256SUMS");
   if (process.argv.includes("--publish")) {
@@ -69,7 +92,21 @@ async function main() {
       commit,
       "--title",
       "GpCode " + version,
-      "--generate-notes",
+      "--notes",
+      [
+        "**Kurulum / Install**",
+        "[Apple Silicon](https://github.com/" +
+          repo +
+          "/releases/download/v" +
+          version +
+          "/GpCode-arm64.dmg) · [Intel](https://github.com/" +
+          repo +
+          "/releases/download/v" +
+          version +
+          "/GpCode-x64.dmg)",
+        "DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin.",
+        "Open the DMG and drag GpCode to Applications.",
+      ].join("\n\n"),
       "--latest",
     );
     return;
@@ -98,30 +135,21 @@ async function main() {
     await sign(require("./sign.cjs").signingOptions(app, id));
     run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app);
     bundleZip(app, file);
-    const result = JSON.parse(
-      read(
-        "xcrun",
-        "notarytool",
-        "submit",
-        file,
-        "--keychain-profile",
-        profile,
-        "--wait",
-        "--output-format",
-        "json",
-      ),
-    );
-    if (result.status !== "Accepted")
-      throw Error(
-        "Apple onayı alınamadı. xcrun notarytool log " +
-          result.id +
-          " --keychain-profile " +
-          profile,
-      );
+    notarize(file);
     run("xcrun", "stapler", "staple", app);
     run("xcrun", "stapler", "validate", app);
     run("spctl", "--assess", "--type", "execute", "--verbose=2", app);
     bundleZip(app, file);
+    require("./distribution.cjs").metadata(folder, arch, version);
+    const image = path.join(folder, names(arch, version).dmg);
+    const dmg = require("./dmg.cjs");
+    dmg.create(app, image);
+    run("codesign", "--force", "--sign", id, "--timestamp", image);
+    notarize(image);
+    run("xcrun", "stapler", "staple", image);
+    run("xcrun", "stapler", "validate", image);
+    run("codesign", "--verify", "--strict", image);
+    dmg.verify(image);
     fs.writeFileSync(
       path.join(folder, feed),
       JSON.stringify(manifest(arch, version), null, 2),

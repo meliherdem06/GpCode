@@ -4,9 +4,15 @@ Birden çok hesabı ayrı oturumlarda açık tutan macOS uygulaması. MIT lisans
 
 ## Kurulum
 
-[Mac sürümünü indir](https://github.com/meliherdem06/GpCode/releases/latest), ZIP’i aç ve GpCode’u Uygulamalar’a taşı. 0.6.1 ve sonraki paketler Codex’i içerir. 0.6.0 kullanıyorsan Codex CLI ayrıca kurulu olmalıdır.
+**[Apple Silicon (M serisi)](https://github.com/meliherdem06/GpCode/releases/latest/download/GpCode-arm64.dmg)** · **[Intel](https://github.com/meliherdem06/GpCode/releases/latest/download/GpCode-x64.dmg)**
 
-## GpCode 0.9.0 · Apple Silicon
+**TR** — DMG’yi açın. GpCode’u Uygulamalar klasörüne sürükleyin. Uygulamalar’dan başlatın.
+
+**EN** — Open the DMG. Drag GpCode to Applications. Launch it from Applications.
+
+1.0.0 öncesi sürümler için [Releases](https://github.com/meliherdem06/GpCode/releases) sayfasındaki ZIP’i kullanın.
+
+## GpCode 1.0.0 · Apple Silicon
 
 GpCode, [T3 Code 0.1.16](https://github.com/pingdotgg/t3code/releases/tag/v0.1.16) tabanlı bağımsız bir uygulamadır. T3 Tools ile bağlantısı yoktur. İstemci ve yerel sunucu [MIT lisansıyla](LICENSE-T3-Code) dağıtılır.
 
@@ -130,7 +136,7 @@ Varsayılan ayar yalnızca cihaz üzerinde tanımaya izin verir. Dil ve macOS s�
 
 [Mac’te imzalama ve ilk yayını hazırlama](mac/README.md) kılavuzunu takip edin. İlk imzalı sürümü GitHub Releases’tan indirip Uygulamalar klasörüne taşıyın. Daha önceki imzasız sürümler otomatik geçiş yapamaz.
 
-GpCode açılışta ve altı saatte bir GitHub Releases üzerinden yeni kararlı sürüm arar. Elle denetim de yapılabilir. İmzalı uygulama, Mac’in mimarisine uygun Squirrel.Mac JSON akışını ve ZIP paketini kullanır. İndirme tamamlandığında yeniden başlatmayı erteleyebilirsiniz. Açık görevleri bitirip düzenlemeleri kaydedin. **Yeniden başlat ve güncelle** düğmesiyle kurulumu tamamlayın.
+GpCode açılışta ve altı saatte bir GitHub Releases üzerinden yeni kararlı sürüm arar. Elle denetim de yapılabilir. 1.0.0 ve sonrasında kurulu uygulamadan yerel bir ZIP önbelleği oluşturulur. Güncelleyici değişen blokları indirmeyi dener. Bunun için ek disk alanı gerekir. Parçalı indirme başarısız olursa tam ZIP indirilir. İlk kurulum ve 0.9.0’dan geçiş tam paketi gerektirir. İndirme tamamlandığında yeniden başlatmayı erteleyebilirsiniz. Açık görevleri bitirip düzenlemeleri kaydedin. **Yeniden başlat ve güncelle** düğmesiyle kurulumu tamamlayın.
 
 ## Kaynaktan çalıştırma
 

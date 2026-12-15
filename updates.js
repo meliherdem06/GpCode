@@ -4,6 +4,9 @@ function names(arch, version) {
   if (!["arm64", "x64"].includes(arch) || !/^\d+\.\d+\.\d+$/.test(version))
     throw Error("Geçersiz mimari veya sürüm");
   return {
+    dmg: "GpCode-" + arch + ".dmg",
+    map: "GpCode-" + version + "-darwin-" + arch + ".zip.blockmap",
+    channel: "gpcode-" + arch + "-mac.yml",
     zip: "GpCode-" + version + "-darwin-" + arch + ".zip",
     feed: "GpCode-" + arch + ".json",
   };
@@ -26,7 +29,19 @@ function manifest(arch, version) {
   };
 }
 function updates(win, api = require("electron"), signed = verify) {
-  const { app, autoUpdater, dialog, net, shell } = api;
+  const { app, dialog, net, shell } = api;
+  const differential =
+    process.platform === "darwin" &&
+    app.isPackaged &&
+    api === require("electron");
+  const autoUpdater = differential
+    ? new (require("electron-updater").MacUpdater)()
+    : api.autoUpdater;
+  if (differential) {
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.autoDownload = false;
+    autoUpdater.allowDowngrade = false;
+  }
   const version = app.getVersion(),
     arch = process.arch;
   let checking = false,
@@ -67,7 +82,8 @@ function updates(win, api = require("electron"), signed = verify) {
     restart().catch(() => {});
   });
   async function check() {
-    if (checking || ready) return;
+    if (ready) return restart();
+    if (checking) return;
     checking = true;
     report("Sürüm denetleniyor…");
     try {
@@ -82,7 +98,7 @@ function updates(win, api = require("electron"), signed = verify) {
       if (!res.ok) throw Error("release");
       const { tag_name, assets } = await res.json();
       const next = tag_name.replace(/^v/, "");
-      const { feed, zip } = names(arch, next);
+      const { feed, zip, channel, map } = names(arch, next);
       if (next.localeCompare(version, "en", { numeric: true }) <= 0)
         return finish("Güncel · " + version);
       if (!app.isPackaged || !signed(app))
@@ -91,11 +107,34 @@ function updates(win, api = require("electron"), signed = verify) {
         );
       if (
         tag_name !== "v" + next ||
-        ![feed, zip].every((name) => assets.some((a) => a.name === name))
+        !(differential ? [channel, map, zip] : [feed, zip]).every((name) =>
+          assets.some((a) => a.name === name),
+        )
       )
         return finish(
           "v" + next + " için bu Mac’in güncelleme dosyaları eksik.",
         );
+      if (differential) {
+        autoUpdater.setFeedURL({
+          provider: "generic",
+          url: releases + "/download/" + tag_name + "/",
+          channel: "gpcode-" + arch,
+          useMultipleRangeRequest: false,
+        });
+        const result = await autoUpdater.checkForUpdates();
+        if (!result?.isUpdateAvailable) return finish("Güncel · " + version);
+        if (
+          result.updateInfo.version !== next ||
+          result.updateInfo.files?.length !== 1 ||
+          result.updateInfo.files[0].url !== zip
+        )
+          throw Error("Unexpected update");
+        await require("./delta")
+          .seed(app, autoUpdater)
+          .catch(() => {});
+        await autoUpdater.downloadUpdate();
+        return;
+      }
       autoUpdater.setFeedURL({
         url: releases + "/download/" + tag_name + "/" + feed,
         serverType: "json",
@@ -105,8 +144,10 @@ function updates(win, api = require("electron"), signed = verify) {
       finish("Güncelleme denetlenemedi. Bağlantıyı kontrol edin.");
     }
   }
-  win.webContents.once("did-finish-load", check);
-  const timer = setInterval(check, 6 * 3600000);
+  win.webContents.once("did-finish-load", () => check().catch(() => {}));
+  const timer = setInterval(() => {
+    if (!ready) check().catch(() => {});
+  }, 6 * 3600000);
   win.once("closed", () => clearInterval(timer));
   return (op) =>
     op === "releases"
