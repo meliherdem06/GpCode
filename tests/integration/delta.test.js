@@ -79,3 +79,141 @@ test("updater reconstructs the full ZIP using only changed HTTP ranges", async (
   assert(transferred > 0 && transferred < full.length / 2);
   t.diagnostic(transferred + " / " + full.length + " bytes transferred");
 });
+
+test("GpCode patch checks ranges, handles repeated blocks and rejects damaged bytes", async (t) => {
+  const { rebuild, digest } = require("../../apps/desktop/patch-zip");
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-zip-"));
+  t.after(() => fs.rmSync(cacheDir, { recursive: true, force: true }));
+  const destination = path.join(cacheDir, "pending", "update.zip");
+  fs.mkdirSync(path.dirname(destination));
+  const map = (keys) =>
+    zlib.gzipSync(
+      JSON.stringify({
+        version: "2",
+        files: [
+          {
+            name: "file",
+            offset: 0,
+            checksums: keys,
+            sizes: keys.map(() => 4),
+          },
+        ],
+      }),
+    );
+  const old = Buffer.from("AAAABBBBCCCC");
+  const next = Buffer.from("CCCCXXXXAAAAYYYYCCCC");
+  fs.writeFileSync(path.join(cacheDir, "update.zip"), old);
+  fs.writeFileSync(
+    path.join(cacheDir, "current.blockmap"),
+    map(["a", "b", "c"]),
+  );
+  const args = {
+    cacheDir,
+    destination,
+    url: "https://example.test/v2.zip",
+    info: {
+      size: next.length,
+      sha512: crypto.createHash("sha512").update(next).digest("base64"),
+    },
+    signal: new AbortController().signal,
+  };
+  const ranges = [];
+  let mode = "normal";
+  args.fetch = async (url, options) => {
+    if (url.endsWith(".blockmap"))
+      return new Response(map(["c", "x", "a", "y", "c"]));
+    const range = options.headers.Range;
+    ranges.push(range);
+    const [start, end] = range.slice(6).split("-").map(Number);
+    if (mode === "ignored") return new Response(next);
+    const part =
+      mode === "tamper"
+        ? Buffer.alloc(end - start + 1)
+        : next.subarray(start, end + 1);
+    return new Response(part, {
+      status: 206,
+      headers: {
+        "Content-Range": "bytes " + start + "-" + end + "/" + next.length,
+      },
+    });
+  };
+  const notifications = [];
+  args.progress = (e) => notifications.push(e);
+  const result = await rebuild(args);
+  assert.deepEqual(result, { total: 8, transferred: 8, size: 20 });
+  assert.deepEqual(ranges.sort(), ["bytes=12-15", "bytes=4-7"]);
+  assert.equal(notifications.at(-1).percent, 100);
+  assert.equal(await digest(destination), args.info.sha512);
+  assert.deepEqual(fs.readFileSync(destination), next);
+  mode = "ignored";
+  await assert.rejects(rebuild(args), /Invalid range/);
+  mode = "tamper";
+  await assert.rejects(rebuild(args), /checksum mismatch/);
+});
+
+test("seed is rebuilt on version, archive or map changes and keeps the current cache only", async (t) => {
+  const delta = require("../../apps/desktop/delta");
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "gp-cache-"));
+  t.after(() => fs.rmSync(cacheDir, { recursive: true, force: true }));
+  const pending = path.join(cacheDir, "pending");
+  fs.mkdirSync(pending);
+  let version = "1.0.0",
+    calls = 0;
+  const app = {
+    getVersion: () => version,
+    getPath: () => "/Applications/GpCode.app/Contents/MacOS/GpCode",
+  };
+  const updater = {
+    getOrCreateDownloadHelper: async () => ({
+      cacheDir,
+      cacheDirForPendingUpdate: pending,
+    }),
+  };
+  const seed = () =>
+    delta.seed(app, updater, async (_, args) => {
+      calls++;
+      fs.writeFileSync(args.at(-1), "local");
+    });
+  await seed();
+  await seed();
+  assert.equal(calls, 2);
+  for (const file of ["current.blockmap", "update.zip"]) {
+    fs.writeFileSync(path.join(cacheDir, file), "damaged");
+    await seed();
+  }
+  assert.equal(calls, 6);
+  version = "1.0.1";
+  await seed();
+  assert.equal(calls, 8);
+  fs.writeFileSync(path.join(pending, "current.zip"), "local");
+  await delta.cleanInstalled(app, updater, "current.zip");
+  assert.equal(fs.existsSync(path.join(pending, "current.zip")), false);
+  assert.equal(fs.existsSync(path.join(cacheDir, "update.zip")), true);
+});
+
+test("previous releases' cached installer is reused only with a matching published hash", async (t) => {
+  const delta = require("../../apps/desktop/delta");
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "old-cache-"));
+  t.after(() => fs.rmSync(cacheDir, { recursive: true, force: true }));
+  const file = path.join(cacheDir, "update.zip");
+  fs.writeFileSync(file, "signed-release");
+  const calls = [];
+  const app = {
+    getVersion: () => "1.1.3",
+    getPath: () => "/Applications/GpCode.app/Contents/MacOS/GpCode",
+  };
+  const updater = { getOrCreateDownloadHelper: async () => ({ cacheDir }) };
+  const run = async (bin, args) => {
+    calls.push(path.basename(bin));
+    fs.writeFileSync(args.at(-1), "new");
+  };
+  const hash = crypto
+    .createHash("sha512")
+    .update("signed-release")
+    .digest("base64");
+  await delta.seed(app, updater, run, async () => hash);
+  assert.deepEqual(calls, ["gp-blockmap"]);
+  fs.writeFileSync(file, "wrong");
+  await delta.seed(app, updater, run, async () => hash);
+  assert.deepEqual(calls, ["gp-blockmap", "ditto", "gp-blockmap"]);
+});

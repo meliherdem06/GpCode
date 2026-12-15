@@ -48,27 +48,38 @@ form.onsubmit = async (e) => {
     alert("Hesap kaydedilemedi. Alanları kontrol et.");
   }
 };
+let navSignature;
 function draw() {
+  // Streaming text changes many times a second, while account labels rarely change.
+  const rows = state.profiles.map((p, i) => {
+    const session = state.sessions[p.id];
+    const label = p.autoLabel && session?.connected ? session.status : p.label;
+    return [
+      p.id,
+      p === current,
+      (i < 9 ? "⌘" + (i + 1) + "  " : "") + label,
+      state.mode ? session?.model : p.model,
+      state.mode ? summary(session) : profileStatus(p),
+    ];
+  });
+  const signature = JSON.stringify(rows);
+  if (navSignature === signature) return;
+  navSignature = signature;
   $("nav").replaceChildren(
     ...state.profiles.map((p, i) => {
       const b = document.createElement("button");
       if (p === current) b.className = "selected";
-      const session = state.sessions[p.id];
-      const label =
-        p.autoLabel && session?.connected ? session.status : p.label;
+      const [, , label, model, details] = rows[i];
       for (const [tag, value] of [
-        ["strong", (i < 9 ? "⌘" + (i + 1) + "  " : "") + label],
-        ["small", state.mode ? state.sessions[p.id]?.model : p.model],
-        [
-          "small",
-          state.mode ? summary(state.sessions[p.id]) : profileStatus(p),
-        ],
+        ["strong", label],
+        ["small", model],
+        ["small", details],
       ]) {
         const el = document.createElement(tag);
         el.textContent = value;
         b.append(el);
       }
-      b.onclick = () => gp.send("select", p);
+      b.onclick = () => gp.send("select", state.profiles[i]);
       return b;
     }),
   );
@@ -175,15 +186,15 @@ function display() {
     xhigh: "Çok yüksek",
     max: "Maksimum",
   };
-  const choices = levels.map(
-    (l) => new Option(Object.hasOwn(labels, l) ? labels[l] : l, l),
-  );
-  if (!levels.includes(descriptor?.defaultEffort))
-    choices.unshift(
-      new Option(levels.length ? "Otomatik" : "Model varsayılanı", ""),
-    );
   const signatureLevels = JSON.stringify([levels, descriptor?.defaultEffort]);
   if (effort.dataset.levels !== signatureLevels) {
+    const choices = levels.map(
+      (l) => new Option(Object.hasOwn(labels, l) ? labels[l] : l, l),
+    );
+    if (!levels.includes(descriptor?.defaultEffort))
+      choices.unshift(
+        new Option(levels.length ? "Otomatik" : "Model varsayılanı", ""),
+      );
     effort.replaceChildren(...choices);
     effort.dataset.levels = signatureLevels;
   }
@@ -229,32 +240,39 @@ function display() {
     !s.models.length && !s.loadingModels ? "Modelleri yeniden yükle" : "Yenile";
   $("#send").disabled = s.busy || !models.value;
   $("#send").hidden = s.busy;
-  $("#limits").replaceChildren(
-    ...s.limits.map((l) => {
-      const box = document.createElement("small"),
-        bar = document.createElement("progress");
-      bar.max = 100;
-      bar.value = l.remaining;
-      const period =
-        l.minutes === 10080
-          ? "Haftalık"
-          : l.minutes % 60 === 0 && l.minutes
-            ? l.minutes / 60 + " saat"
-            : l.minutes
-              ? l.minutes + " dk"
-              : "";
-      box.append(
-        l.name + " " + period + " · %" + l.remaining + " kaldı",
-        bar,
-        l.reset ? "Yenilenme " + new Date(l.reset).toLocaleString("tr-TR") : "",
-      );
-      return box;
-    }),
-  );
-  if (!s.limits.length)
-    $("#limits").textContent = s.provider
-      ? "API · Kota bilgisi sunulmuyor"
-      : "Codex kotası alınamadı.";
+  const limits = $("#limits");
+  const limitKey = JSON.stringify([s.provider, s.limits]);
+  if (limits.dataset.signature !== limitKey) {
+    limits.dataset.signature = limitKey;
+    $("#limits").replaceChildren(
+      ...s.limits.map((l) => {
+        const box = document.createElement("small"),
+          bar = document.createElement("progress");
+        bar.max = 100;
+        bar.value = l.remaining;
+        const period =
+          l.minutes === 10080
+            ? "Haftalık"
+            : l.minutes % 60 === 0 && l.minutes
+              ? l.minutes / 60 + " saat"
+              : l.minutes
+                ? l.minutes + " dk"
+                : "";
+        box.append(
+          l.name + " " + period + " · %" + l.remaining + " kaldı",
+          bar,
+          l.reset
+            ? "Yenilenme " + new Date(l.reset).toLocaleString("tr-TR")
+            : "",
+        );
+        return box;
+      }),
+    );
+    if (!s.limits.length)
+      $("#limits").textContent = s.provider
+        ? "API · Kota bilgisi sunulmuyor"
+        : "Codex kotası alınamadı.";
+  }
   showTasks();
   overview();
   const log = $("#log");

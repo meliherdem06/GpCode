@@ -57,6 +57,9 @@ if (process.platform === "darwin") {
         arch,
       );
       require("./embedded-simulator.cjs")(path.join(contents, "Resources/app"));
+      require("../../packages/workbench/compact.cjs").compact(
+        path.join(contents, "Resources"), "darwin-" + arch
+      );
       compile(arch, path.join(contents, "Helpers/GpDictate"));
       if (arch === "arm64") {
         execFileSync(

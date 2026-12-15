@@ -36,7 +36,7 @@ downloadBar.setAttribute("aria-label", "Güncelleme ilerlemesi");
 downloadBar.style.cssText = "width:100%;display:none";
 updateNotice.after(downloadBar);
 gp.upgrade(({ msg, ready, next, failed, phase, percent, transferred, total }) => {
-  const active = ["checking","downloading","installing"].includes(phase);
+  const active = ["checking","preparing","downloading","installing"].includes(phase);
   downloadBar.style.display = active ? "block" : "none";
   if (Number.isFinite(percent)) downloadBar.value = percent;
   else downloadBar.removeAttribute("value");

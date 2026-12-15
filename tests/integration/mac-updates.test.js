@@ -48,24 +48,19 @@ function setup(t, native, dir) {
   });
   return { mac, sent, win, api, run: updates(win, api, () => true, mac) };
 }
-test("Mac full download retry, progress replay, and user-confirmed install", async (t) => {
+test("Mac progress replay and user-confirmed install", async (t) => {
   const { mac, sent, win, run } = setup(t);
   let installed = 0,
     calls = 0;
   mac.quitAndInstall = () => installed++;
   mac.downloadUpdate = async () => {
     calls++;
-    if (!mac.disableDifferentialDownload) {
-      const err = Error("Range unsupported");
-      mac.emit("error", err);
-      throw err;
-    }
     mac.emit("download-progress", { percent: 47 });
     assert.equal(sent.at(-1).percent, 47);
     mac.emit("update-downloaded");
   };
   await run("check");
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
   assert.equal(installed, 0);
   assert.equal(sent.at(-1).ready, true);
   assert.equal(sent.at(-1).next, "1.1.3");
@@ -210,4 +205,63 @@ test("cancel before download leaves the update available without installing", as
   assert.equal(downloads, 0);
   assert.equal(sent.at(-1).phase, "available");
   assert.equal(counts()[2], 0);
+});
+
+test("a background range failure never authorizes a full package", async (t) => {
+  const { mac, run, sent, api } = setup(t);
+  let calls = 0;
+  mac.downloadUpdate = async () => {
+    calls++;
+    if (!mac.disableDifferentialDownload) throw Error("Range unsupported");
+    mac.emit("update-downloaded", { version: "1.1.3" });
+  };
+  await run("check");
+  assert.equal(calls, 1);
+  assert.match(sent.at(-1).msg, /Tam paket indirilmedi/);
+  const prompts = [];
+  api.dialog.showMessageBox = async (_, d) => {
+    prompts.push(d.buttons[1]);
+    return { response: prompts.length === 1 ? 1 : 0 };
+  };
+  await run("menu");
+  assert.equal(calls, 2);
+  assert.deepEqual(prompts, ["İndir ve kur", "Tam paketi indir ve kur"]);
+  assert.equal(sent.at(-1).ready, false);
+});
+
+test("mismatched release metadata blocks transfer", async (t) => {
+  const { mac, run, sent } = setup(t);
+  let downloads = 0;
+  mac.downloadUpdate = async () => downloads++;
+  mac.checkForUpdates = async () => ({
+    isUpdateAvailable: true,
+    updateInfo: {
+      version: "1.1.3",
+      files: [{ url: names(process.arch, "1.1.3").zip, sha512: "wrong" }],
+    },
+  });
+  await run("check");
+  assert.equal(downloads, 0);
+  assert.equal(sent.at(-1).failed, true);
+});
+
+test("full transfer requires separate approval and uses the verified installer", async (t) => {
+  const { mac, api, native, run, counts } = staged(t);
+  const calls = [],
+    prompts = [];
+  api.dialog.showMessageBox = async (_, d) => {
+    prompts.push(d.buttons[1]);
+    return { response: 1 };
+  };
+  mac.downloadUpdate = async () => {
+    calls.push(mac.disableDifferentialDownload);
+    if (!mac.disableDifferentialDownload) throw Error("range unsupported");
+    mac.emit("update-downloaded", { version: "1.1.3" });
+  };
+  await run("menu");
+  assert.deepEqual(calls, [false, true]);
+  assert.deepEqual(prompts, ["İndir ve kur", "Tam paketi indir ve kur"]);
+  assert.equal(counts()[2], 0);
+  native.emit("update-downloaded");
+  assert.equal(counts()[2], 1);
 });

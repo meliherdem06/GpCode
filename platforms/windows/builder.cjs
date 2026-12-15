@@ -40,6 +40,7 @@ module.exports = {
       path.join(resources, "app/device-hub"),
       "win32-x64",
     );
+    require("../../packages/workbench/compact.cjs").compact(resources,"win32-x64");
     const { createRequire } = require("node:module");
     const fromApp = createRequire(path.resolve(resources, "app/package.json"));
     for (const dep of ["node-pty", "electron-updater", "ws", "qrcode"]) {

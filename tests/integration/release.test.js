@@ -177,7 +177,7 @@ test("first update seeds a local cache and later updates reuse it", async (t) =>
   let calls = 0;
   for (let i = 0; i < 2; i++) {
     await require("../../apps/desktop/delta").seed(
-      { getPath: () => "/Applications/GpCode.app/Contents/MacOS/GpCode" },
+      { getVersion: () => "1.1.3", getPath: () => "/Applications/GpCode.app/Contents/MacOS/GpCode" },
       { getOrCreateDownloadHelper: async () => ({ cacheDir }) },
       async (bin, args) => {
         calls++;

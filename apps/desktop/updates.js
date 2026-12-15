@@ -34,7 +34,12 @@ function manifest(arch, version) {
     ],
   };
 }
-function updates(win, api = require("electron"), signed = verify, macUpdater) {
+function updates(
+  win,
+  api = require("electron"),
+  signed = verifyAsync,
+  macUpdater,
+) {
   if (process.platform === "win32" && api === require("electron"))
     return require("../../platforms/windows/updates").updates(win, api);
   const { app, dialog, net, shell } = api;
@@ -43,13 +48,19 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
     (process.platform === "darwin" &&
       app.isPackaged &&
       api === require("electron"));
-  const autoUpdater = differential
-    ? macUpdater || new (require("electron-updater").MacUpdater)()
-    : api.autoUpdater;
-  if (differential) {
-    autoUpdater.autoInstallOnAppQuit = false;
-    autoUpdater.autoDownload = false;
-    autoUpdater.allowDowngrade = false;
+  // Do not load the updater dependency graph on the first window's critical path.
+  let autoUpdater;
+  function initialize() {
+    if (autoUpdater) return;
+    autoUpdater = differential
+      ? macUpdater || require("./delta").createUpdater(net)
+      : api.autoUpdater;
+    if (differential) {
+      autoUpdater.autoInstallOnAppQuit = false;
+      autoUpdater.autoDownload = false;
+      autoUpdater.allowDowngrade = false;
+    }
+    bindEvents();
   }
   const version = app.getVersion(),
     arch = process.arch;
@@ -153,35 +164,42 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
     failed = true;
     finish(failureMessage(err));
   };
-  autoUpdater.on("error", (err) => {
-    // downloadUpdate rejects as well. Let the caller handle a full retry.
-    if (!downloading || stageComplete) fail(err);
-  });
-  autoUpdater.on("update-available", () =>
-    report("Güncelleme bulundu", "available"),
-  );
-  autoUpdater.on("download-progress", (event) => {
-    const progress = progressInfo(event);
-    report(
-      progress.percent == null
-        ? "İndiriliyor…"
-        : "İndiriliyor · %" + progress.percent,
-      "downloading",
-      progress,
+  function bindEvents() {
+    autoUpdater.on("error", (err) => {
+      // downloadUpdate rejects as well. Let the caller handle a full retry.
+      if (!downloading || stageComplete) fail(err);
+    });
+    autoUpdater.on("update-available", () =>
+      report("Güncelleme bulundu", "available"),
     );
-  });
-  autoUpdater.on("update-not-available", () => {
-    if (!differential) finish("Güncelleme paketi kullanılamıyor.");
-  });
-  autoUpdater.on("update-downloaded", (event) => {
-    if (!pending || failed || stageComplete || ready || !checking) return;
-    if (event?.version && event.version !== pending)
-      return fail(Error("Unexpected update"));
-    const shouldInstall = !busy && (authorized || manual);
-    ready = true;
-    finish("Paket indirildi");
-    if (shouldInstall) restart().catch(fail);
-  });
+    autoUpdater.on("download-progress", (event) => {
+      const progress = progressInfo(event);
+      if (event.deltaOnly) {
+        if (progress.percent === 100)
+          return report("Güncelleme paketi doğrulanıyor…", "preparing");
+        progress.deltaOnly = true;
+      }
+      report(
+        progress.percent == null
+          ? "İndiriliyor…"
+          : "İndiriliyor · %" + progress.percent,
+        "downloading",
+        progress,
+      );
+    });
+    autoUpdater.on("update-not-available", () => {
+      if (!differential) finish("Güncelleme paketi kullanılamıyor.");
+    });
+    autoUpdater.on("update-downloaded", (event) => {
+      if (!pending || failed || stageComplete || ready || !checking) return;
+      if (event?.version && event.version !== pending)
+        return fail(Error("Unexpected update"));
+      const shouldInstall = !busy && (authorized || manual);
+      ready = true;
+      finish("Paket indirildi");
+      if (shouldInstall) restart().catch(fail);
+    });
+  }
   async function check() {
     if (ready) return;
     if (checking || busy) return;
@@ -212,7 +230,7 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
         return finish("Güncel · " + version);
       }
       pending = next;
-      if (!app.isPackaged || !signed(app)) {
+      if (!app.isPackaged || !(await signed(app))) {
         failed = true;
         return finish(
           "v" + next + " hazır. İlk imzalı sürümü GitHub’dan elle yükleyin.",
@@ -230,6 +248,7 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
           "v" + next + " için bu Mac’in güncelleme dosyaları eksik.",
         );
       }
+      initialize();
       if (differential) {
         if (data.path !== zip || !data.sha512)
           throw Error("Invalid update metadata");
@@ -260,22 +279,74 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
             return report("Güncelleme mevcut", "available");
           }
         }
-        report("İndiriliyor…", "downloading");
         downloading = true;
         try {
-          // Avoid rebuilding the installed app into a local ZIP at startup.
-          // MacUpdater uses its previous verified ZIP when one is cached.
+          const delta = require("./delta");
+          const hasCache =
+            typeof autoUpdater.getOrCreateDownloadHelper === "function";
           autoUpdater.disableDifferentialDownload = false;
           try {
+            if (hasCache) {
+              report("Yüklü sürüm kontrol ediliyor…", "preparing");
+              await delta.seed(app, autoUpdater, undefined, async () => {
+                const current = names(arch, version);
+                const response = await net.fetch(
+                  releases + "/download/v" + version + "/" + current.channel,
+                  {
+                    cache: "no-store",
+                    signal: AbortSignal.timeout(10000),
+                  },
+                );
+                if (!response.ok) return;
+                const old = await response.json();
+                if (old.version === version && old.path === current.zip)
+                  return old.sha512;
+              });
+            }
+            report("Değişiklikler indiriliyor…", "downloading");
             await autoUpdater.downloadUpdate();
+            if (hasCache) {
+              const { cacheDir } =
+                await autoUpdater.getOrCreateDownloadHelper();
+              await delta
+                .remember(cacheDir, next, data.sha512)
+                .catch(() =>
+                  console.warn(
+                    "Güncelleme önbelleği sonraki denemede yeniden oluşturulacak.",
+                  ),
+                );
+            }
           } catch (error) {
             if (
               failed ||
-              /signature|code.?sign|sha512|checksum|digest|ENOSPC|EACCES|EPERM/i.test(
+              /signature|code.?sign|sha512|checksum|digest|ENOSPC|EACCES|EPERM|cancelled|abort/i.test(
                 String(error),
               )
             )
               throw error;
+            if (!manual || win.isDestroyed()) {
+              failed = true;
+              authorized = false;
+              return finish(
+                "Fark güncellemesi alınamadı. Tam paket indirilmedi. Tekrar deneyin.",
+              );
+            }
+            const size = result.updateInfo.files[0].size;
+            const { response } = await dialog.showMessageBox(win, {
+              message: "Yalnızca değişen bölümler indirilemedi.",
+              detail:
+                "Tam paket" +
+                (size ? " (" + Math.ceil(size / 1e6) + " MB)" : "") +
+                " indirilip doğrulandıktan sonra GpCode yeniden başlatılacak. Çalışmalarınızı kaydedin.",
+              buttons: ["Vazgeç", "Tam paketi indir ve kur"],
+              cancelId: 0,
+              defaultId: 0,
+            });
+            if (response !== 1 || win.isDestroyed()) {
+              manual = authorized = checking = false;
+              return report("Güncelleme mevcut", "available");
+            }
+            authorized = true;
             report("Tam paket indiriliyor…", "downloading");
             autoUpdater.disableDifferentialDownload = true;
             await autoUpdater.downloadUpdate();
@@ -297,7 +368,16 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
   win.webContents.once("did-finish-load", async () => {
     try {
       const result = receipt?.read();
-      if (result) await dialog.showMessageBox(win, { message: result });
+      if (result) {
+        await dialog.showMessageBox(win, { message: result });
+        initialize();
+        if (typeof autoUpdater.getOrCreateDownloadHelper === "function")
+          await require("./delta").cleanInstalled(
+            app,
+            autoUpdater,
+            names(arch, version).zip,
+          );
+      }
     } catch (error) {
       console.warn("Güncelleme sonucu okunamadı", error.message);
     }
@@ -333,20 +413,33 @@ function updates(win, api = require("electron"), signed = verify, macUpdater) {
     return check();
   };
 }
+function signatureArgs(app) {
+  return [
+    "--verify",
+    "--strict",
+    "-R=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists",
+    require("node:path").resolve(app.getPath("exe"), "../../.."),
+  ];
+}
+async function verifyAsync(app) {
+  if (process.platform !== "darwin") return false;
+  try {
+    const run = require("node:util").promisify(
+      require("node:child_process").execFile,
+    );
+    await run("/usr/bin/codesign", signatureArgs(app), { timeout: 120000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+// Used synchronously by the release worker when checking the extracted ZIP.
 function verify(app) {
   if (process.platform !== "darwin") return false;
-  const path = require("node:path"),
-    exec = require("node:child_process").execFileSync;
   try {
-    const bundle = path.resolve(app.getPath("exe"), "../../..");
-    exec(
+    require("node:child_process").execFileSync(
       "/usr/bin/codesign",
-      [
-        "--verify",
-        "--strict",
-        "-R=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists",
-        bundle,
-      ],
+      signatureArgs(app),
       { stdio: "ignore" },
     );
     return true;

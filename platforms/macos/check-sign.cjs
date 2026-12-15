@@ -29,7 +29,7 @@ async function check() {
       app,
       "Contents/Helpers/GpDictate",
       "Contents/Resources/codex/bin/codex",
-      "Contents/Resources/runtime/bin/node",
+      "Contents/MacOS/GpCode",
       ...(arch === "arm64"
         ? [
             "Contents/Resources/workbench/t3",

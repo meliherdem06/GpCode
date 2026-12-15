@@ -21,7 +21,27 @@ if (process.isMainFrame) {
   let latest;
   const sidebar = createNotice(true);
   const about = createNotice(false);
-  const observer = new MutationObserver(render);
+  // The transcript can mutate on every token. Watch only for a change of
+  // host, a settings mount, or the user's language selection.
+  const host =
+    '[data-sidebar="footer"],[data-sidebar="sidebar"],#gpcode-update-status';
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "attributes") return render();
+      if (
+        record.removedNodes.length &&
+        !sidebar.root.isConnected &&
+        record.target.matches?.(host)
+      )
+        return render();
+      for (const node of record.addedNodes)
+        if (
+          node.nodeType === 1 &&
+          (node.matches(host) || node.querySelector(host))
+        )
+          return render();
+    }
+  });
 
   function createNotice(action) {
     const root = document.createElement(action ? "button" : "div");
@@ -51,6 +71,7 @@ if (process.isMainFrame) {
       msg,
       phase,
       percent,
+      deltaOnly,
       transferred,
       total,
     } = latest;
@@ -73,7 +94,10 @@ if (process.isMainFrame) {
     }
     const downloading = phase === "downloading";
     const active =
-      downloading || phase === "installing" || phase === "checking";
+      downloading ||
+      phase === "preparing" ||
+      phase === "installing" ||
+      phase === "checking";
     const version = next
       ? "GpCode " + (current ? current + " → " : "") + next + " · "
       : "";
@@ -84,6 +108,7 @@ if (process.isMainFrame) {
       : "";
     const text =
       version +
+      (deltaOnly ? (tr ? "Fark güncellemesi · " : "Delta update · ") : "") +
       (ready
         ? tr
           ? "Yükle"

@@ -4,7 +4,7 @@ const fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
 const { execFileSync: exec } = require("node:child_process");
-const {patchClient}=require("../../packages/workbench/client.cjs");
+const { patchClient } = require("../../packages/workbench/client.cjs");
 const cache = path.resolve(__dirname, "../../.native");
 function verify(file, algorithm, expected) {
   const digest = crypto
@@ -15,31 +15,15 @@ function verify(file, algorithm, expected) {
 }
 function bundle(resources, arch) {
   fs.mkdirSync(cache, { recursive: true });
-  const pkg = arch === "arm64" ? "node-bin-darwin-arm64" : "node-darwin-x64";
-  const node = path.join(cache, pkg + "-24.22.3.tgz");
-  if (!fs.existsSync(node))
-    exec("npm", ["pack", "--silent", "--ignore-scripts", pkg + "@24.22.3"], {
-      cwd: cache,
-    });
-  verify(
-    node,
-    "sha512",
-    arch === "arm64"
-      ? "tjsyoDGM6Y6egt+h/tWxm53rQpAjCqiIDce/3YxdEgAQXlZDiO3uqVAT7G8f4k6lMVrso5+bh5PQ1phZFzuPZA=="
-      : "nJFvm006dr8PGP/UuwG5wE0BLfbE+MapoxoKCVHIW2varV4N1SJ9S8lbxjaqwjQFUx0DJM5itZUxKjRUgO9lVA==",
+  // Electron already embeds Node. Keep a node executable on the private
+  // PATH for the device hub, agent-device and their subprocesses.
+  const bin = path.join(resources, "runtime/bin");
+  fs.mkdirSync(bin, { recursive: true });
+  fs.writeFileSync(
+    path.join(bin, "node"),
+    '#!/bin/sh\nexport ELECTRON_RUN_AS_NODE=1\nexec "${0%/*}/../../../MacOS/GpCode" "$@"\n',
+    { mode: 0o755 },
   );
-  const runtime = path.join(resources, "runtime");
-  fs.mkdirSync(runtime, { recursive: true });
-  exec("tar", [
-    "-xzf",
-    node,
-    "-C",
-    runtime,
-    "--strip-components",
-    "1",
-    "package/LICENSE",
-    "package/bin/node",
-  ]);
   if (arch !== "arm64") return;
   const name = "t3-0.1.16-darwin-arm64.tar.gz",
     file = path.join(cache, name);

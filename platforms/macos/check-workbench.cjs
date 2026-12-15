@@ -22,6 +22,13 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp engine-"));
     "function",
   );
   const node = path.join(resources, "runtime/bin/node");
+  assert(fs.statSync(node).size < 1024, "Unexpected standalone Node executable");
+  execFileSync(node, [
+    "-e",
+    "if (!process.versions.electron) throw Error('Expected embedded Node'); require(process.argv[1]); require(process.argv[2]);",
+    path.join(resources, "app/apps/desktop/patch-zip.js"),
+    path.join(resources, "workbench/node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/onnxruntime_binding.node"),
+  ]);
   assert.match(
     execFileSync(
       node,
