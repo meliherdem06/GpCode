@@ -91,6 +91,9 @@ struct ComputerUse {
 
     @MainActor
     private static func execute(_ request: Request) async throws -> [String: Any] {
+        if request.action == "permissions" {
+            return ["screen": CGPreflightScreenCaptureAccess(), "accessibility": AXIsProcessTrusted()]
+        }
         let window = try Window(request.window)
         if request.action == "inspect" {
             return ["pid": window.pid, "owner": window.owner]
