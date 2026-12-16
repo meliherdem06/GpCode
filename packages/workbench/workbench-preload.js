@@ -6,6 +6,7 @@ if (process.isMainFrame)
       const arg = process.argv.find(value => value.startsWith(prefix));
       return arg ? JSON.parse(decodeURIComponent(arg.slice(prefix.length))) : [];
     },
+    plugins: (provider, action, id) => ipcRenderer.invoke("gp:plugins", provider, action, id),
     captureArea: () => ipcRenderer.invoke("gp:capture-area"),
     openExternal: (url) => ipcRenderer.invoke("gp:open-external", url),
     checkForUpdates: () => ipcRenderer.invoke("gp:check-for-updates"),

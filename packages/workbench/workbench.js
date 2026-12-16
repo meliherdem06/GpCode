@@ -562,6 +562,30 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const {cli,pluginStore} = require("./plugins");
+  const managePlugins = pluginStore({
+    run: cli(opts),
+    confirm: async (provider, action, item) => {
+      const t = (tr, en) => turkish ? tr : en;
+      const remove = action === "remove";
+      const label = remove ? t("Kaldır","Remove") : action === "connect" ? t("Kataloğu ekle","Add marketplace") : t("Kur","Install");
+      const scope = provider === "codex" ? t("GpCode’un paylaşılan Codex profili","GpCode shared Codex profile") :
+        t("Claude Code kullanıcı profili, GpCode dışındaki oturumlar dahil","Claude Code user profile, including sessions outside GpCode");
+      const warning = remove ? "" : t("Eklentiler kod çalıştırabilir ve dosyalarına erişebilir. Yalnızca güvendiğin kaynakları kullan.",
+        "Plugins can run code and access your files. Only use sources you trust.");
+      const {response} = await dialog.showMessageBox(win,{
+        type: "warning", message: label + " · " + item.id,
+        detail: [scope,item.source,warning].filter(Boolean).join("\n\n"),
+        buttons:[t("Vazgeç","Cancel"),label], defaultId:0,cancelId:0,
+      });
+      return response===1 && !win.isDestroyed() && win.isVisible();
+    },
+  });
+  ipcMain.handle("gp:plugins", (event, provider, action, id) => {
+    if (!trustedFrame(event, web, engine?.origin) || !win.isVisible()) return {error:"invalid"};
+    return managePlugins(provider, action, id);
+  });
+  win.once("closed", () => ipcMain.removeHandler("gp:plugins"));
   ipcMain.on("gp:language", (event, tr) => {
     if (typeof tr !== "boolean" || tr === turkish || !trustedFrame(event, web, engine?.origin)) return;
     turkish = tr;
