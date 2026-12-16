@@ -4,6 +4,7 @@ function windowAccess({
   systemPreferences: prefs,
   desktopCapturer,
   requestScreen,
+  application,
   shell,
 }) {
   const screen = () =>
@@ -18,9 +19,20 @@ function windowAccess({
   function status() {
     return { screen: screen(), accessibility: trusted() };
   }
-  function request(kind) {
+  async function request(kind) {
     if (!mac) return;
-    if (kind === "screen" && !screen()) requestScreen();
+    if (kind === "screen" && !screen()) {
+      let granted;
+      try { granted=requestScreen(); } catch { granted=false; }
+      // Run the fallback in Electron's main process. Discard source metadata;
+      // no thumbnails, audio, streaming or assistant session are requested.
+      if(granted===false && !screen()) {
+        try {
+          await desktopCapturer.getSources({types:["screen"],thumbnailSize:{width:0,height:0},fetchWindowIcons:false});
+        } catch { /* A previous denial requires a change in System Settings. */ }
+        if(!screen()) await open(true);
+      }
+    }
     if (kind === "accessibility" && !trusted())
       prefs.isTrustedAccessibilityClient(true);
   }
@@ -31,6 +43,9 @@ function windowAccess({
       thumbnailSize: { width: 0, height: 0 },
     });
   }
-  return { sources, allowed, open, request, status };
+  function reveal() {
+    if(mac && application) shell.showItemInFolder(application);
+  }
+  return { sources, allowed, open, request, status, reveal, application };
 }
 module.exports = { windowAccess };

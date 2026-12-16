@@ -8,6 +8,7 @@ const {
   useState,
   useEffect,
 } = toModule(loadReact(), 1);
+import {Pusula} from "./gp-pusula.js";
 const paths = {
   down: "m7 10 5 5 5-5",
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6",
@@ -21,7 +22,7 @@ const paths = {
     "M6 8v8m12 0v-5q0-6-6-6h-1m3-3-3 3 3 3M8 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm0 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z",
   tools:
     "M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9Zm-1 0v5h2a2 2 0 0 1 0 4h-2v2a2 2 0 0 1-4 0v-2H3m8 9v-4h2a2 2 0 0 0 4 0h2",
-  more: "M4 4h6v6H4zM4 14h6v6H4zM14 4h6v6h-6zM17 14v6m-3-3h6",
+  compass: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Zm5 5-3 7-7 3 3-7Z",
 };
 function icon(name) {
   return h(
@@ -131,6 +132,10 @@ export function SidebarHeader({
           "div",
           { className: "gp-nav-popup" },
           link("/settings/general", t("Ayarlar", "Settings")),
+          link("/issues", t("Sorunlar", "Issues")),
+          link("/usage", t("Kullanım", "Usage")),
+          link("/settings/archived", t("Arşiv", "Archive")),
+          link("/settings/providers", t("Sağlayıcılar", "Providers")),
           action("gp-nav-item", [t("Proje ekle", "Add project")], () => {
             setMenu("");
             addProject();
@@ -194,22 +199,8 @@ export function SidebarHeader({
         ),
         link("/settings/scheduled-tasks", t("Görevler", "Tasks"), "tasks"),
         link("/pull-requests", t("Kod incelemesi", "Code review"), "review"),
-        link("/settings/tools", t("Eklentiler", "Extensions"), "tools"),
-        action(
-          "gp-nav-row",
-          [icon("more"), t("Daha fazla", "More")],
-          () => toggle("more"),
-          { "aria-expanded": menu === "more", "data-gp-menu": "more" },
-        ),
-        menu === "more" &&
-          h(
-            "div",
-            { className: "gp-nav-popup gp-more-links" },
-            link("/issues", t("Sorunlar", "Issues")),
-            link("/usage", t("Kullanım", "Usage")),
-            link("/settings/archived", t("Arşiv", "Archive")),
-            link("/settings/providers", t("Sağlayıcılar", "Providers")),
-          ),
+        link("/settings/tools", t("Eklentiler", "Plugins"), "tools"),
+        window.gpWorkspace?.assistant && h(Pusula,{tr:lang.startsWith("tr"),icon:icon("compass")}),
       ),
   );
 }

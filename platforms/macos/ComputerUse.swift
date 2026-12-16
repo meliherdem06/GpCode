@@ -10,6 +10,8 @@ private struct Request: Decodable {
     let x: Double?
     let y: Double?
     let text: String?
+    let background: Bool?
+    let direction: String?
 }
 
 private struct Failure: LocalizedError {
@@ -82,6 +84,13 @@ private func sameFrame(_ a: CGRect, _ b: CGRect) -> Bool {
         abs(a.width - b.width) <= 2 && abs(a.height - b.height) <= 2
 }
 
+private func usable(_ app: NSRunningApplication) -> Bool {
+    app.processIdentifier != getppid() && ![
+        "com.apple.SecurityAgent", "com.apple.systempreferences", "com.apple.UserNotificationCenter",
+        "com.apple.loginwindow", "com.apple.LocalAuthentication.UIAgent"
+    ].contains(app.bundleIdentifier ?? "")
+}
+
 @main
 struct ComputerUse {
     @MainActor
@@ -103,6 +112,9 @@ struct ComputerUse {
         if request.action == "permissions" {
             return ["screen": CGPreflightScreenCaptureAccess(), "accessibility": AXIsProcessTrusted()]
         }
+        if request.window == 0 && request.owner == "main-display" {
+            return try await desktop(request)
+        }
         let window = try Window(request.window)
         if request.action == "inspect" {
             return ["pid": window.pid, "owner": window.owner]
@@ -111,10 +123,36 @@ struct ComputerUse {
             throw Failure("Pencerenin sahibi değişti. Pencereyi yeniden seç.")
         }
 
+        var backgroundWindow: AXUIElement?
+        if request.background == true {
+            guard CGPreflightScreenCaptureAccess(), AXIsProcessTrusted(),
+                  CGDisplayBounds(CGMainDisplayID()).contains(CGPoint(x: window.bounds.midX, y: window.bounds.midY)),
+                  let app = NSRunningApplication(processIdentifier: window.pid), usable(app),
+                  app.activationPolicy == .regular else { throw Failure("Uygulama artık erişilebilir değil.") }
+            if request.action != "screenshot" {
+                let ax = AXUIElementCreateApplication(window.pid)
+                let windows = attribute(ax, kAXWindowsAttribute) as? [AXUIElement] ?? []
+                let matches = windows.filter { element in
+                    guard let rect = frame(element) else { return false }
+                    return sameFrame(rect, window.bounds)
+                }
+                guard matches.count == 1, let selected = matches.first else {
+                    throw Failure("Pencere ayırt edilemedi. Ana ekrandan yeni görüntü al.")
+                }
+                if request.action == "focus_window" {
+                    guard app.activate(options: []),
+                          AXUIElementPerformAction(selected, kAXRaiseAction as CFString) == .success else {
+                        throw Failure("Pencere öne getirilemedi. Yeniden görüntü al.")
+                    }
+                    return [:]
+                }
+                backgroundWindow = selected
+            }
+        }
         if request.action == "screenshot" {
             return try await capture(request.window, window)
         }
-        guard request.action == "click" || request.action == "fill" || request.action == "type",
+        guard ["click","fill","type","scroll"].contains(request.action),
               let x = request.x, let y = request.y, x >= 0, y >= 0, x < 1, y < 1,
               request.geometry == window.geometry else {
             throw Failure("Pencerenin boyutu veya konumu değişti. Yeniden görüntü al.")
@@ -123,8 +161,8 @@ struct ComputerUse {
             throw Failure("Sistem Ayarları’nda GpCode için Erişilebilirlik izni ver.")
         }
         let application = AXUIElementCreateApplication(window.pid)
-        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == window.pid,
-              let focused = elementAttribute(application, kAXFocusedWindowAttribute),
+        guard (backgroundWindow != nil || NSWorkspace.shared.frontmostApplication?.processIdentifier == window.pid),
+              let focused = backgroundWindow ?? elementAttribute(application, kAXFocusedWindowAttribute),
               let focusedFrame = frame(focused), sameFrame(focusedFrame, window.bounds) else {
             throw Failure("Paylaşılan pencereyi öne getir.")
         }
@@ -135,13 +173,40 @@ struct ComputerUse {
         guard AXUIElementCopyElementAtPosition(application, Float(screenX), Float(screenY), &hit) == .success else {
             throw Failure("Bu konumda erişilebilir bir denetim bulunamadı.")
         }
-        for _ in 0..<15 {
-            guard let target = hit, !CFEqual(target, focused) else { break }
-            var targetPid: pid_t = 0
-            guard AXUIElementGetPid(target, &targetPid) == .success, targetPid == window.pid,
-                  let targetWindow = elementAttribute(target, kAXWindowAttribute), CFEqual(targetWindow, focused) else { break }
+        return try operate(request, hit: hit, application: application, pid: window.pid, focused: focused)
+    }
 
-            if request.action == "click" {
+    @MainActor
+    private static func operate(_ request: Request, hit first: AXUIElement?, application: AXUIElement, pid: pid_t, focused: AXUIElement?) throws -> [String: Any] {
+        var hit = first
+        for _ in 0..<15 {
+            guard let target = hit else { break }
+            if let focused, CFEqual(target, focused) { break }
+            var targetPid: pid_t = 0
+            guard AXUIElementGetPid(target, &targetPid) == .success, targetPid == pid else { break }
+            if let focused {
+                guard let targetWindow = elementAttribute(target, kAXWindowAttribute), CFEqual(targetWindow, focused) else { break }
+            }
+            if attribute(target, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole {
+                throw Failure("Parola alanı kullanılamaz.")
+            }
+
+            if request.action == "scroll" {
+                if let bar = elementAttribute(target, kAXVerticalScrollBarAttribute),
+                   let value = attribute(bar, kAXValueAttribute) as? NSNumber {
+                    let next = min(1, max(0, value.doubleValue + (request.direction == "up" ? -0.15 : 0.15)))
+                    if AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, NSNumber(value: next)) == .success {
+                        return [:]
+                    }
+                }
+                let action = request.direction == "up" ? "AXScrollUpByPage" : "AXScrollDownByPage"
+                if AXUIElementPerformAction(target, action as CFString) == .success { return [:] }
+            } else if request.action == "click" {
+                if let role = attribute(target, kAXRoleAttribute) as? String,
+                   [kAXTextFieldRole, kAXTextAreaRole,kAXComboBoxRole].contains(role),
+                   AXUIElementSetAttributeValue(target, kAXFocusedAttribute as CFString, kCFBooleanTrue) == .success {
+                    return [:]
+                }
                 var actions: CFArray?
                 if AXUIElementCopyActionNames(target, &actions) == .success,
                    (actions as? [String])?.contains(kAXPressAction) == true {
@@ -177,6 +242,70 @@ struct ComputerUse {
             hit = elementAttribute(target, kAXParentAttribute)
         }
         throw Failure("Bu konumda desteklenen bir denetim bulunamadı.")
+    }
+
+    @MainActor
+    private static func desktop(_ request: Request) async throws -> [String: Any] {
+        guard CGPreflightScreenCaptureAccess(), AXIsProcessTrusted() else {
+            throw Failure("Ekran Kaydı ve Erişilebilirlik izinlerini kontrol et.")
+        }
+        let id = CGMainDisplayID()
+        let bounds = CGDisplayBounds(id)
+        if request.action == "list_windows" {
+            let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+            let windows: [[String: Any]] = content.windows.compactMap { item in
+                guard item.windowLayer == 0, item.frame.width > 40, item.frame.height > 30,
+                      bounds.contains(CGPoint(x: item.frame.midX, y: item.frame.midY)),
+                      let owner = item.owningApplication,
+                      let app = NSRunningApplication(processIdentifier: owner.processID),
+                      app.activationPolicy == .regular, usable(app),
+                      let window = try? Window(item.windowID), window.pid == owner.processID else { return nil }
+                return ["window":item.windowID, "owner":window.owner, "app":owner.applicationName]
+            }
+            return ["windows":windows]
+        }
+        let geometry: [Double] = [Double(id),bounds.minX,bounds.minY,bounds.width,bounds.height]
+        if request.action == "screenshot" {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first(where: { $0.displayID == id }) else {
+                throw Failure("Ana ekran bulunamadı.")
+            }
+            let config = SCStreamConfiguration()
+            let scale = min(1, 1600 / max(bounds.width,bounds.height))
+            config.width = max(1, Int(bounds.width * scale))
+            config.height = max(1, Int(bounds.height * scale))
+            config.showsCursor = false
+            // Do not feed the status strip or animated pointer back to the model.
+            let overlays = content.windows.filter {
+                $0.owningApplication?.processID == getppid() && $0.windowLayer > 0
+            }
+            let filter = SCContentFilter(display: display, excludingWindows: overlays)
+            let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+            guard id == CGMainDisplayID(), bounds == CGDisplayBounds(id),
+                  let png = NSBitmapImageRep(cgImage:image).representation(using:.png,properties:[:]) else {
+                throw Failure("Ana ekran değişti. Yeniden görüntü al.")
+            }
+            return ["image":png.base64EncodedString(),"width":image.width,"height":image.height,"geometry":geometry]
+        }
+        guard ["click","fill","type","scroll"].contains(request.action), request.geometry == geometry,
+              let x = request.x, let y = request.y, (0..<1).contains(x), (0..<1).contains(y) else {
+            throw Failure("Ana ekrandan yeni görüntü al.")
+        }
+        var hit: AXUIElement?
+        var pid: pid_t = 0
+        let system = AXUIElementCreateSystemWide()
+        guard AXUIElementCopyElementAtPosition(system, Float(bounds.minX+x*bounds.width), Float(bounds.minY+y*bounds.height), &hit) == .success,
+              let target = hit, AXUIElementGetPid(target, &pid) == .success, pid > 0, pid != getppid(),
+              let app = NSRunningApplication(processIdentifier: pid),
+              usable(app) else {
+            throw Failure("Bu ekran öğesine erişilemiyor. Sistem izinlerini kendin onayla.")
+        }
+        if request.action == "click" && !app.isActive && app.activationPolicy == .regular {
+            guard app.activate(options: []) else { throw Failure("Uygulama öne getirilemedi.") }
+            // Activation may rearrange windows. Resolve the control again on the next frame.
+            return [:]
+        }
+        return try operate(request, hit:target, application:AXUIElementCreateApplication(pid), pid:pid, focused:nil)
     }
 
     @MainActor

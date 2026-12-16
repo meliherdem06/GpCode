@@ -1,6 +1,11 @@
 name: Publish GpCode for macOS
 on:
   workflow_dispatch:
+    inputs:
+      beta:
+        description: Publish a signed beta without changing Latest
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: [package.json]
@@ -17,6 +22,8 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 100
     environment: mac-release
+    env:
+      GPCODE_BETA: ${{ github.event_name == 'workflow_dispatch' && inputs.beta && github.run_number || '' }}
     permissions:
       contents: write
     steps:
@@ -31,6 +38,7 @@ jobs:
         run: |
           version=$(node -p 'require("./package.json").version')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$GPCODE_BETA" ]]; then version="$version-beta.$GPCODE_BETA"; fi
           tags=$(git ls-remote --tags origin "refs/tags/v$version")
           if [[ -z "$tags" ]]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"

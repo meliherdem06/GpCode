@@ -377,11 +377,12 @@ async function launch(opts) {
     selectingWindow = false;
   const access = require("./window-access").windowAccess({
     mac: process.platform === "darwin", systemPreferences, desktopCapturer, shell,
+    application:app.isPackaged ? path.resolve(app.getPath("exe"),"../../..") : undefined,
     requestScreen: () => require(path.join(path.dirname(helper), "GpScreenAccess.node"))(),
   });
   win.on("focus", () => {
     if (!computer) return;
-    if (!access.allowed()) computer.revoke();
+    if (computer.sharedWindow && !access.allowed()) computer.revoke();
     setMenu();
   });
   const askForWindow = async () => {
@@ -429,13 +430,51 @@ async function launch(opts) {
     }
   };
   let turkish = /^tr(-|$)/i.test(languages[0]);
+  const startDisplay = () => {
+    if (!computer || win.isDestroyed()) return;
+    if (!access.allowed()) return showPermissions();
+    computer.shareDisplay(turkish ? "Ana ekran" : "Main display");
+    setMenu();
+  };
+  let restarting = false;
+  const restart = () => {
+    if (restarting || closing) return;
+    restarting = true;
+    computer?.revoke();
+    app.relaunch();
+    app.quit();
+  };
   const showPermissions = require("./permission-checklist").createChecklist({
     BrowserWindow, ipcMain, win, access,
-    onSelect: askForWindow,
+    onSelect: startDisplay, restart,
+    probeScreen: async () => {
+      const {execFile} = require("node:child_process");
+      return new Promise(resolve => {
+        const task = execFile(helper, [], {timeout:3000}, (err,out) => {
+          try {resolve(!err && JSON.parse(out).screen === true);}
+          catch {resolve(false);}
+        });
+        task.stdin.on("error",()=>{});
+        task.stdin.end(JSON.stringify({action:"permissions",window:0}));
+      });
+    },
     isTurkish: () => turkish,
     revoke: () => { if (computer?.sharedWindow) computer.revoke(); },
   });
-  const setMenu = () =>
+  const stopKey = "Command+Shift+Escape";
+  let stopRegistered = false;
+  function unbindStop() {
+    if (stopRegistered) require("electron").globalShortcut.unregister(stopKey);
+    stopRegistered = false;
+  }
+  const setMenu = () => {
+    if (!computer?.sharedWindow) unbindStop();
+    else if (!windows && !stopRegistered) {
+      stopRegistered = require("electron").globalShortcut.register(stopKey, () => {
+        computer?.revoke();
+        setMenu();
+      });
+    }
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         ...(windows ? [] : [{ role: "appMenu" }]),
@@ -450,9 +489,12 @@ async function launch(opts) {
         ...(computer
           ? [
               {
-                label: "Bilgisayar Kullanımı",
+                label: (turkish ? "Bilgisayar Kullanımı" : "Computer Use") + (computer.sharedWindow ? " ●" : ""),
                 submenu: [
                   ...(windows ? [] : [{
+                    label: turkish ? "Masaüstünü aç (ana ekran ve uygulamalar)" : "Enable desktop access (main display and apps)",
+                    click: startDisplay,
+                  },{
                     label: turkish ? "İzin kontrol listesi…" : "Permission checklist…",
                     click: showPermissions,
                   }]),
@@ -460,11 +502,12 @@ async function launch(opts) {
                   {
                     label: computer.sharedWindow
                       ? `Paylaşılıyor · ${computer.sharedWindow}`
-                      : "Pencere paylaşımı kapalı",
+                      : "Bilgisayar kullanımı kapalı",
                     enabled: false,
                   },
                   {
-                    label: "Paylaşımı durdur",
+                    label: turkish ? "Paylaşımı durdur" : "Stop sharing",
+                    accelerator: windows ? undefined : stopKey,
                     enabled: Boolean(computer.sharedWindow),
                     click: () => {
                       computer.revoke();
@@ -476,7 +519,7 @@ async function launch(opts) {
                     { label: access.allowed() ? "İzinler hazır" : "İzin gerekli", enabled: false },
                     ...["Ekran Kaydı", "Erişilebilirlik"].map((name, index) => ({
                       label: name + " ayarları…",
-                      click: () => access.open(index === 0).catch((error) =>
+                      click: () => index===0 && !access.status().screen ? showPermissions("screen") : access.open(index === 0).catch((error) =>
                         dialog.showErrorBox("Bilgisayar Kullanımı", error.message)),
                     })),
                   ]),
@@ -487,16 +530,25 @@ async function launch(opts) {
         helpMenu(shell),
       ]),
     );
+  };
   setMenu();
   let engine,
     closing = false;
   app.on("before-quit", () => {
     closing = true;
+    unbindStop();
     computer?.stop();
     engine?.stop();
   });
   win.on("closed", () => app.quit());
   const web = win.webContents;
+  ipcMain.handle("gp:beta",(event,op)=>{
+    if(!engine || event.sender!==web || event.senderFrame!==web.mainFrame ||
+      new URL(event.senderFrame.url).origin!==engine.origin ||
+      !["state","on","off","show","check"].includes(op)) throw Error("Forbidden");
+    return update("beta-"+op);
+  });
+  win.once("closed",()=>ipcMain.removeHandler("gp:beta"));
   ipcMain.handle("gp:check-for-updates", (event) => {
     if (
       engine &&
@@ -562,9 +614,24 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const pusula = require("./pusula").assistant({
+    base:opts.base, resources:opts.resources,
+    choose:async()=>{
+      const result=await dialog.showOpenDialog(win,{properties:["openDirectory"],title:"Pusula · İncelenecek klasör"});
+      return result.canceled ? null : result.filePaths[0];
+    }
+  });
+  ipcMain.handle("gp:assistant",(event,op,id,value)=>{
+    if(!trustedFrame(event,web,engine?.origin))throw Error("Forbidden");
+    if(["send","folder","clear","profile"].includes(op) && !win.isFocused()) throw Error("GpCode penceresini öne getir.");
+    return pusula.request(op,id,value);
+  });
+  win.once("closed",()=>{pusula.stop();ipcMain.removeHandler("gp:assistant");});
   const {cli,pluginStore} = require("./plugins");
+  const pluginRun = cli(opts);
   const managePlugins = pluginStore({
-    run: cli(opts),
+    run: pluginRun,
+    chat: require("./chat-plugins").bridge(opts.base,pluginRun),
     confirm: async (provider, action, item) => {
       const t = (tr, en) => turkish ? tr : en;
       const remove = action === "remove";
@@ -628,13 +695,57 @@ async function launch(opts) {
           Number(require("node:os").release().split(".")[0]) >= 23)) &&
       fs.existsSync(helper)
     ) {
-      computer = require("./computer-use").computerUse(helper);
+      const stopControl = () => {
+        computer?.revoke();
+        if (!closing && !win.isDestroyed()) setMenu();
+      };
+      const ui = windows ? {} : {
+        ...require("./control-overlay").controlOverlay(stopControl),
+        async request() {
+          if (closing || win.isDestroyed()) return;
+          if (!access.allowed()) return showPermissions();
+          const {response} = await dialog.showMessageBox(win, {
+            type:"question", message:"GpCode masaüstünü kullansın mı?",
+            detail:"Bu oturumda GpCode ajanları ana ekranın görüntüsünü model sağlayıcısına gönderebilir, ekrandaki denetimleri kullanabilir ve açık uygulamaları listeleyebilir. Arka plandaki uygulamalar için ayrıca onay istenir. Durdur veya ⌘⇧Esc ile erişimi kesebilirsin.",
+            buttons:["Vazgeç","Masaüstünü aç"],defaultId:0,cancelId:0,
+          });
+          if (response===1 && !closing && !computer?.sharedWindow) startDisplay();
+        },
+        async approve(name) {
+          if (closing || win.isDestroyed() || !access.allowed()) return false;
+          const {response} = await dialog.showMessageBox(win,{
+            type:"question",message:"“"+name+"” uygulamasına erişilsin mi?",
+            detail:"GpCode ajanları bu uygulamanın ana ekrandaki pencerelerini arka planda da görüntüleyebilir, görüntüleri modele gönderebilir ve erişilebilir denetimleri kullanabilir. Durdur ile izin sona erer.",
+            buttons:["Reddet","Bu oturumda izin ver"],defaultId:0,cancelId:0,
+          });
+          return response===1 && !closing && access.allowed();
+        },
+      };
+      computer = require("./computer-use").computerUse(helper,undefined,ui);
       try {
         computerTransport = await computer.start();
       } catch (error) {
         console.error("Bilgisayar kullanımı başlatılamadı:", error.message);
         computer = undefined;
       }
+    }
+    if (computer && !windows) {
+      const {powerMonitor} = require("electron");
+      const endSharing = () => {
+        if (!computer?.sharedWindow || win.isDestroyed()) return;
+        computer.revoke();
+        setMenu();
+      };
+      powerMonitor.on("lock-screen",endSharing);
+      powerMonitor.on("suspend",endSharing);
+      const monitor = setInterval(() => {
+        if (computer?.sharedWindow && !access.allowed()) endSharing();
+      },1000);
+      win.once("closed",()=> {
+        clearInterval(monitor);
+        powerMonitor.off("lock-screen",endSharing);
+        powerMonitor.off("suspend",endSharing);
+      });
     }
     engine = await start({ ...opts, computerTransport });
     if (closing) {
@@ -662,7 +773,7 @@ async function launch(opts) {
     // Upstream asset names stay identical when we patch the locale registry.
     // Invalidate just the HTTP cache on upgrades, preserving sign-ins and settings.
     const cacheVersion = path.join(opts.base, "workbench-cache-version");
-    const current = app.getVersion();
+    const current = app.getVersion() + "-pusula-1";
     const previous = await fs.promises.readFile(cacheVersion, "utf8").catch(() => "");
     if (current !== previous) {
       await web.session.clearCache()

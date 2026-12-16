@@ -69,6 +69,7 @@ function updates(
     busy = false;
   let manual = false;
   const publish = status(win, version);
+  const beta = require("./beta").betaChannel(win,api,publish);
   const native = differential ? api.autoUpdater : null;
   const receipt = native && app.getPath ? installReceipt(app, arch) : null;
   let authorized = false,
@@ -201,6 +202,7 @@ function updates(
     });
   }
   async function check() {
+    if (beta.enabled) return beta.check();
     if (ready) return;
     if (checking || busy) return;
     checking = true;
@@ -391,6 +393,12 @@ function updates(
     clearStage();
   });
   return (op) => {
+    if (typeof op==="string" && (op.startsWith("beta-") || (beta.enabled && op==="menu"))) {
+      const state=beta.action(op,checking || busy || ready);
+      if (op==="menu" && !state.downloaded) return beta.check();
+      if (op==="beta-off") void check();
+      return state;
+    }
     if (op === "releases") return shell.openExternal(releases);
     if (busy) return;
     if (op === "install" || ready) return restart().catch(fail);

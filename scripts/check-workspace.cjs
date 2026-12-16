@@ -172,7 +172,8 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     await nav.locator(".gp-search-toggle").click();
     await nav.locator("input:focus").waitFor();
     await page.keyboard.press("Escape");
-    await nav.getByText("Daha fazla", { exact: true }).click();
+    assert.equal(await nav.getByText("Daha fazla", {exact:true}).count(),0);
+    await nav.locator(".gp-brand").click();
     await nav.locator('a[href="/usage"]').waitFor();
     await page.keyboard.press("Escape");
     console.log(

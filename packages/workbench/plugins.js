@@ -31,7 +31,7 @@ function cli({ resources, base }) {
     win ? "tools/codex/bin/codex.exe" : "codex/bin/codex",
   );
   const local = path.join(home, ".local", "bin", win ? "claude.exe" : "claude");
-  return async (provider, args) => {
+  return async (provider, args, group = "plugin", profile) => {
     const cx = provider === "codex";
     const exe = cx
       ? codex
@@ -43,11 +43,19 @@ function cli({ resources, base }) {
     const options = {
       cwd: home,
       windowsHide: true,
-      timeout: 90000,
+      timeout: group === "mcp" && args[0] === "login" ? 180000 : 90000,
       maxBuffer: 24 * 1024 * 1024,
       env: cx ? { ...env, CODEX_HOME: path.join(base, "shared-codex") } : env,
     };
-    const task = exec(exe, ["plugin", ...args], options);
+    if (cx && group === "probe") {
+      options.env.CODEX_HOME=profile;
+      return require("./chat-plugins").toolCount(exe,options);
+    }
+    if (cx && group === "plugin" && args[0] === "list") {
+      try { await require("./curated").bootstrap(options.env.CODEX_HOME, options.env.PATH); }
+      catch { /* Offline users can still manage installed plugins. */ }
+    }
+    const task = exec(exe, [group, ...args], options);
     task.child.stdin?.end();
     const { stdout } = await task;
     return args.includes("--json") ? JSON.parse(stdout) : null;
@@ -78,6 +86,7 @@ function normalize(provider, data, registered) {
         continue;
       if (!cx && installed && entry.scope !== "user") continue;
       if (!installed && cx && entry.installPolicy !== "AVAILABLE") continue;
+      if (cx && !installed && entry.source && entry.source.source !== "local") continue;
       let description =
         clean(entry.description) || items.get(id)?.description || "";
       if (cx && entry.source?.source === "local" && entry.source.path) {
@@ -86,15 +95,22 @@ function normalize(provider, data, registered) {
             entry.source.path,
             ".codex-plugin/plugin.json",
           );
-          if (
-            fs.lstatSync(manifest).isFile() &&
-            fs.statSync(manifest).size < 131072
-          )
-            description = clean(
-              JSON.parse(fs.readFileSync(manifest, "utf8")).description,
-            );
+          if (!fs.lstatSync(manifest).isFile() || fs.statSync(manifest).size >= 131072)
+            throw Error("invalid manifest");
+          const meta = JSON.parse(fs.readFileSync(manifest, "utf8"));
+          // GpCode can load skills and MCP servers, not ChatGPT-only app cards.
+          if (!installed) {
+            const root = path.resolve(entry.source.path);
+            const usable = [meta.skills, meta.mcpServers].some((ref) => {
+              if (typeof ref !== "string") return false;
+              const file = path.resolve(root, ref);
+              return file.startsWith(root + path.sep) && fs.existsSync(file);
+            });
+            if (meta.name !== name || !usable) continue;
+          }
+          description = clean(meta.description);
         } catch {
-          /* Some plugins are remote or have no manifest description. */
+          if (!installed) continue;
         }
       }
       items.set(id, {
@@ -117,7 +133,7 @@ function normalize(provider, data, registered) {
   );
 }
 
-function pluginStore({ run, confirm }) {
+function pluginStore({ run, confirm, chat }) {
   let busy = false;
   async function list(provider) {
     let registered = false;
@@ -140,12 +156,18 @@ function pluginStore({ run, confirm }) {
       registered = !!found;
     }
     const data = await run(provider, ["list", "--available", "--json"]);
-    return { items: normalize(provider, data, registered), registered };
+    let items=normalize(provider,data,registered);
+    if(provider==="codex" && chat) {
+      items=items.filter(i=>i.installed || require("./chat-plugins").valid(i.name,
+        data.available.find(e=>e.pluginId===i.id)?.source?.path));
+      await chat(items);
+    }
+    return {items,registered};
   }
   return async function request(provider, action, id) {
     if (
       !["codex", "claude"].includes(provider) ||
-      !["list", "connect", "install", "remove"].includes(action)
+      !["list", "login", "connect", "install", "remove"].includes(action)
     )
       return { error: "invalid" };
     if (busy) return { error: "busy" };
@@ -153,6 +175,12 @@ function pluginStore({ run, confirm }) {
     try {
       const state = await list(provider);
       if (action === "list") return state;
+      if(action==="login") {
+        const item=state.items.find(i=>i.id===id);
+        if(provider!=="codex" || !chat || item?.name!=="canva" || item.chat!=="login") return {error:"invalid"};
+        await chat(state.items,true);
+        return {...state,changed:true};
+      }
       if (action === "connect") {
         if (provider !== "claude" || state.registered)
           return { error: "invalid" };
@@ -186,6 +214,10 @@ function pluginStore({ run, confirm }) {
             (action === "install")
       )
         return { error: "verify" };
+      const added=next.items.find(i=>i.id===id);
+      if(action==="install" && added?.chat==="login") {
+        try {await chat(next.items,true);} catch { /* Keep the retry button after cancellation. */ }
+      }
       return { ...next, changed: true };
     } catch (e) {
       return {

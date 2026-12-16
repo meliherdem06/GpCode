@@ -352,6 +352,13 @@
         >Metin boyutu<input id="size" type="range" min="12" max="20" value="14"
       /></label>
       <button id="about" type="button">GpCode hakkında</button>
+      <details id="beta-panel" hidden>
+        <summary>Beta testi</summary>
+        <label><input type="checkbox" id="beta-toggle" />Geliştirme sürümlerini otomatik indir</label>
+        <small>Beta paketleri İndirilenler’e kaydedilir. Kurulumu sen başlatırsın.</small>
+        <button id="beta-check" hidden>Betayı denetle</button>
+        <button id="beta-show" hidden>İndirilenlerde göster</button>
+      </details>
       <small id="release" role="status"></small
       ><button id="check">Güncelleme denetle</button
       ><button id="install" class="primary" hidden>

@@ -270,3 +270,140 @@ test("only the permission sheet can prompt and both permissions are rechecked be
   assert.equal(selected, 1);
   assert.equal(handler, null);
 });
+
+test("main display requires a local grant, invalidates old frames and stops immediately", async t=>{
+  const actions=[];
+  const broker = computerUse("/Helpers/GpComputerUse", async request=>{
+    actions.push(request);
+    return {width:80,height:40,image:"abc",geometry:[1,0,0,80,40]};
+  });
+  const {url,headers} = await broker.start();
+  t.after(()=>broker.stop());
+  const call = async (name,args={}) => (await (await fetch(url,{
+    method:"POST", headers:{"content-type":"application/json",authorization:headers[0].value},
+    body:JSON.stringify({id:1,jsonrpc:"2.0",method:"tools/call",params:{name,arguments:args}})
+  })).json()).result;
+  assert.ok((await call("screenshot")).isError);
+  assert.equal(actions.length,0);
+  broker.shareDisplay("Ana ekran");
+  const frame=(await call("screenshot")).content[0].text.split(",")[0].slice(6);
+  assert.equal(actions[0].owner,"main-display");
+  assert.equal(actions[0].window,0);
+  const args={frame,x:15,y:10};
+  assert.ok(!(await call("click",args)).isError);
+  assert.ok((await call("click",args)).isError);
+  broker.revoke();
+  assert.ok((await call("screenshot")).isError);
+  assert.equal(actions.length,2);
+});
+
+test("screen permission transition relaunches exactly once after a request", async ()=>{
+  const {EventEmitter}=require("node:events");
+  let panel,handler,restarts=0,screen=false;
+  class Panel extends EventEmitter {
+    constructor() {
+      super(); panel=this;
+      this.webContents=Object.assign(new EventEmitter(),{mainFrame:{},setWindowOpenHandler(){}});
+    }
+    async loadFile(){}
+  }
+  require("../../packages/workbench/permission-checklist").createChecklist({
+    win:{isDestroyed:()=>false}, BrowserWindow: Panel,
+    ipcMain:{handle:(_,fn)=>handler=fn,removeHandler(){}},
+    access:{status:()=>({screen,accessibility:false}),request(){},allowed:()=>false},
+    isTurkish:()=>true, revoke(){}, restart(){restarts++}
+  })();
+  const sender=panel.webContents;
+  const call=action=>handler({sender,senderFrame:sender.mainFrame},action);
+  await call("screen");
+  assert.equal(restarts,0);
+  screen=true;
+  await call("status");
+  await call("status");
+  assert.equal(restarts,1);
+  panel.emit("closed");
+});
+
+test("screen request tries native prompt before screen-only fallback and settings",async()=>{
+  const log=[];
+  let granted=false;
+  const access=require("../../packages/workbench/window-access").windowAccess({
+    mac:true, application:"/Applications/GpCode.app",
+    systemPreferences:{getMediaAccessStatus:()=>granted?"granted":"denied",isTrustedAccessibilityClient:()=>false},
+    requestScreen:()=>{log.push("request");throw Error("native addon failed");},
+    desktopCapturer:{getSources:async options=>{log.push(options);throw Error("denied");}},
+    shell:{openExternal:url=>log.push(url.split("?")[1]),showItemInFolder:file=>log.push(file)}
+  });
+  await access.request("screen");
+  access.reveal();
+  assert.deepEqual(log,["request",{types:["screen"],thumbnailSize:{width:0,height:0},fetchWindowIcons:false},"Privacy_ScreenCapture","/Applications/GpCode.app"]);
+  granted=true;
+  await access.request("screen");
+  assert.equal(log.length,4);
+  assert.equal(access.allowed(),false);
+});
+
+async function desktopFixture(t,ui) {
+  const actions=[];
+  const broker=computerUse("/Helpers/GpComputerUse",async request=>{
+    actions.push(request);
+    if(request.action==="list_windows") return {windows:[
+      {owner:"42:time",window:12,app:"Claude"},
+      {owner:"42:time",window:13,app:"Claude"},
+    ]};
+    return {width:200,height:100,image:"abc",geometry:[10,20,200,100]};
+  },ui);
+  const {url,headers}=await broker.start();
+  t.after(()=>broker.stop());
+  const call=async(name,args={})=>(await (await fetch(url,{
+    method:"POST",headers:{"content-type":"application/json",authorization:headers[0].value},
+    body:JSON.stringify({id:1,jsonrpc:"2.0",method:"tools/call",params:{name,arguments:args}})
+  })).json()).result;
+  const list=async()=>JSON.parse((await call("list_windows")).content[0].text).windows;
+  return {broker,actions,call,list};
+}
+
+test("covered apps use opaque targets, one app approval, and frame-bound scroll",async t=>{
+  let prompts=0,approvals=0;
+  const {broker,call,list,actions}=await desktopFixture(t,{
+    request(){prompts++;broker.shareDisplay("Desktop");},
+    approve(app){approvals++;return app==="Claude";},
+  });
+  assert.match((await call("screenshot")).content[0].text,/FULL MAIN DISPLAY/);
+  const [first,second]=await list();
+  assert.deepEqual(Object.keys(first),["target","app"]);
+  assert.ok((await call("view_window",{target:"12"})).isError);
+  const shot=await call("view_window",{target:first.target});
+  const frame=shot.content[0].text.split(",")[0].slice(6);
+  const args={frame,x:120,y:40,direction:"down"};
+  assert.ok(!(await call("scroll",args)).isError);
+  assert.equal(actions.at(-1).window,12);
+  assert.equal(actions.at(-1).background,true);
+  assert.equal(actions.at(-1).direction,"down");
+  assert.ok((await call("scroll",args)).isError);
+  assert.ok(!(await call("focus_window",{target:second.target})).isError);
+  assert.equal(actions.at(-1).window,13);
+  assert.equal(approvals,1);
+  broker.revoke();
+  assert.ok((await call("screenshot")).isError);
+  assert.equal(prompts,1);
+  broker.shareDisplay("Desktop");
+  assert.ok((await call("view_window",{target:first.target})).isError);
+  await call("view_window",{target:(await list())[0].target});
+  assert.equal(approvals,2);
+});
+
+test("denied application and revoked pending approval never reach the native helper", async t=>{
+  let attempts=0;
+  const {broker,list,call,actions}=await desktopFixture(t,{
+    approve(){if(++attempts===1)return false;broker.revoke();return true;},
+  });
+  for(let i=0;i<2;i++){
+    broker.shareDisplay("Desktop");
+    const {target}=(await list())[0];
+    assert.ok((await call("view_window",{target})).isError);
+    assert.ok((await call("focus_window",{target})).isError);
+  }
+  assert.equal(attempts,2);
+  assert.deepEqual(actions.map(r=>r.action),["list_windows","list_windows"]);
+});

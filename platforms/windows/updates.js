@@ -8,6 +8,7 @@ function updates(
   const releases = "https://github.com/meliherdem06/GpCode/releases";
   if (store) {
     return (op) => {
+      if (op?.startsWith("beta-")) return {available:false};
       if (op === "releases") return shell.openExternal(releases);
       if (win.isDestroyed()) return;
       const message =
@@ -23,6 +24,7 @@ function updates(
     progressInfo,
   } = require("../../apps/desktop/update-status");
   const publish = status(win, app.getVersion?.());
+  const beta = require("../../apps/desktop/beta").betaChannel(win,api,publish);
   let pending,
     failed = false;
   let manual = false,
@@ -101,6 +103,7 @@ function updates(
   };
   updater.on("error", failure);
   async function check() {
+    if (beta.enabled) return beta.check();
     if (busy || ready) return;
     if (!app.isPackaged)
       return show("Otomatik güncelleme kurulu Windows sürümünde çalışır.");
@@ -118,6 +121,12 @@ function updates(
   const timer = setInterval(check, 6 * 3600000);
   win.once("closed", () => clearInterval(timer));
   return (op) => {
+    if (typeof op==="string" && (op.startsWith("beta-") || (beta.enabled && op==="menu"))) {
+      const state=beta.action(op,busy || ready);
+      if (op==="menu" && !state.downloaded) return beta.check();
+      if (op==="beta-off") void check();
+      return state;
+    }
     if (op === "releases") return shell.openExternal(releases);
     if (op === "install" || ready) return install();
     if (op === "menu") manual = true;

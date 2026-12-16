@@ -88,6 +88,7 @@ function patchClient(client) {
     about = false,
     privacy = false;
   fs.copyFileSync(path.join(__dirname,"plugin-panel.mjs"),path.join(assets,"gp-plugins.js"));
+  fs.copyFileSync(path.join(__dirname,"pusula.mjs"),path.join(assets,"gp-pusula.js"));
   let toolsPatched = false;
   let linkPatches = 0;
   for (const file of [
@@ -110,11 +111,25 @@ function patchClient(client) {
       .replaceAll("https://t3.codes/download", links.releases)
       .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
       .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
+    if(file.startsWith("assets/_chat.settings.labs-") && file.endsWith(".js")) {
+      // Keep stored preferences intact. The two-line row is nested under U.
+      for(const control of ["U","J","q"]) {
+        const token="(0,V.jsx)("+control+",{})";
+        if(!src.includes(token)) throw Error("Lab control changed: "+control);
+        src=src.replaceAll(token,"null");
+      }
+    }
+    if(file.startsWith("assets/_chat.settings.diagnostics-") && file.endsWith(".js")) {
+      const monitor="(0,J.jsx)(vt,{environmentId:n},r)";
+      if(!src.includes(monitor))throw Error("Monitor panel changed");
+      src=src.replace(monitor,"null");
+    }
     if (file.startsWith("assets/_chat.settings.tools-")) {
       const marker = "Z.jsxs)(q,{children:[V,H,C.dialog]";
       if (src.split(marker).length !== 2) throw Error("Tools settings layout changed");
       src = 'import {PluginPanel as GpPlugins} from "./gp-plugins.js";\n' +
         src.replace(marker, "Z.jsxs)(q,{children:[(0,Z.jsx)(GpPlugins,{}),V,H,C.dialog]");
+      src=src.replace("q,{children:(0,Z.jsx)(xe,{id:`mcp-servers`,title:n,children:null})}", "q,{children:(0,Z.jsx)(GpPlugins,{noEnvironment:true})}");
       toolsPatched = true;
     }
     if (file.startsWith("assets/diffRendering-") && file.endsWith(".js")) {
@@ -195,6 +210,14 @@ function patchClient(client) {
       src = 'import {LimitPopover} from "./gp-limits.js";\n' + src.replace(button,
         button.replace("aj,{icon:", "LimitPopover,{Item:aj,icon:").replace("onClick:b", "navigate:b"));
 
+      // Tools also hosts local plugins independent of the upstream MCP gateway.
+      const nav='function DF(e,t){return kF[`${+!!e}${+!!t}`]}';
+      if(!src.includes(nav)) throw Error("Settings navigation changed");
+      src=src.replace(nav,'function DF(){return kF["01"]}')
+        .replace('"/settings/tools":J(`Tools`)','"/settings/tools":J(`Eklentiler`)')
+        .replace('{id:`mcp-servers`,title:J(`MCP servers`)','{id:`gp-plugins`,title:J(`Eklentiler`),to:`/settings/tools`,searchTerms:[J(`plugins codex claude mcp`)]},{id:`mcp-servers`,title:J(`MCP servers`)')
+        .replace(/\{id:`(?:boring-sidebar|boring-sidebar-multiline|guest-links|secret-providers|secret-providers-add)`,[^{}]*?\},/g,"")
+        .replace('J(`Resource monitor`),J(`Host & collection`),J(`Resource timeline`),J(`Live process tree`),',"");
       // Keep the settings search labels aligned with the new panel.
       src = src.replace('"/settings/about":J(`About`)', '"/settings/about":J(`Hakkında`)');
       for (const [id, oldTitle, title] of [

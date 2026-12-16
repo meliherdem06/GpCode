@@ -22,9 +22,9 @@ Proje kökünde veya ios altında Xcode projesi, çalışma alanı ya da StoreKi
 
 ### Bilgisayar kullanımı
 
-Apple Silicon ve macOS 14 veya sonraki sürümlerde Codex ve Claude Code sohbetleri, GpCode’un `gpcode-computer` aracını kullanabilir. **Bilgisayar Kullanımı → Pencere paylaş** menüsünden açık bir pencereyi seçip paylaşımı onayla. macOS’ta Ekran Kaydı izni görüntü alma, Erişilebilirlik izni ise pencerenin denetimlerini kullanma içindir. Tıklama ve yazma için seçtiğin pencereyi öne getir.
+Apple Silicon ve macOS 14 veya sonraki sürümlerde Codex ve Claude Code sohbetleri, GpCode’un `gpcode-computer` aracını kullanabilir. **Bilgisayar Kullanımı → Masaüstünü aç** seçeneği ana ekran erişimini başlatır. Sohbette de “Claude’un arkasında kalan pencereyi bul ve özetle” gibi bir istek iletebilirsin. İlk araç çağrısında erişim kapalıysa uygulama onay ister. macOS’ta Ekran Kaydı ve Erişilebilirlik izinlerini ver.
 
-Sohbette, örneğin “Paylaştığım pencerenin ekran görüntüsünü al ve görünen denetimleri söyle” diye isteyebilirsin. Ajan, erişilebilir düğmelere basabilir ve metin alanlarını doldurabilir. Paylaşılan görüntü seçili modele gönderilebilir. **Paylaşımı durdur** erişimi keser. GpCode yeniden açıldığında pencere paylaşımı kapalı başlar.
+Ana ekran görüntüleri seçili modele gönderilebilir. Ajan açık uygulamaları bulur ve ek onayınla arkadaki uygulamanın pencerelerini görüntüler. Desteklenen denetimlerde tıklama, kaydırma ve metin girişi yapabilir. Küçültülmüş veya başka bir masaüstündeki pencereler listelenmeyebilir. Yalnız bir pencere için **Pencere paylaş** seçeneğini kullan. Üstteki **Durdur** veya ⌘⇧Esc erişimi keser. Tekrar açmak için menüyü kullan.
 
 ## Önceki sohbetler ve Intel Mac · Atölye
 

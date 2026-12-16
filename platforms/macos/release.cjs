@@ -5,7 +5,10 @@ const { Worker, isMainThread, workerData } = require("node:worker_threads");
 const { execFileSync } = require("node:child_process");
 const { manifest, names, repo } = require("../../apps/desktop/updates");
 const { version } = require("../../package.json");
-const folder = path.resolve("dist", "release-" + version);
+const beta = process.env.GPCODE_BETA;
+if (beta && !/^[1-9]\d*$/.test(beta)) throw Error("Invalid beta number");
+const releaseVersion = beta ? version + "-beta." + beta : version;
+const folder = path.resolve("dist", "release-" + releaseVersion);
 const profile = process.env.GPCODE_NOTARY_PROFILE || "GpCode";
 const run = (cmd, ...args) => execFileSync(cmd, args, { stdio: "inherit" });
 const read = (cmd, ...args) =>
@@ -77,33 +80,34 @@ async function main() {
     )
       throw Error("İmzalanmış derleme ve GitHub main aynı commit olmalı.");
     const checks =
-      files.map((f) => digest(f) + "  " + path.basename(f)).join("\n") + "\n";
+      files.filter(f=>!beta || f.endsWith(".dmg")).map((f) => digest(f) + "  " + path.basename(f)).join("\n") + "\n";
     if (checks !== fs.readFileSync(sums, "utf8"))
       throw Error("Paket değişmiş. Yeniden imzalayın.");
     run(
       "gh",
       "release",
       "create",
-      "v" + version,
-      ...files,
+      "v" + releaseVersion,
+      ...(beta ? files.filter(f=>f.endsWith(".dmg")) : files),
+      ...(beta ? ["--prerelease"] : []),
       sums,
       "--repo",
       repo,
       "--target",
       commit,
       "--title",
-      "GpCode " + version,
+      "GpCode " + releaseVersion,
       "--notes",
       [
         "**Kurulum / Install**",
         "[Apple Silicon](https://github.com/" +
           repo +
           "/releases/download/v" +
-          version +
+          releaseVersion +
           "/GpCode-arm64.dmg) · [Intel](https://github.com/" +
           repo +
           "/releases/download/v" +
-          version +
+          releaseVersion +
           "/GpCode-x64.dmg)",
         "DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin.",
         "Open the DMG and drag GpCode to Applications.",
@@ -139,7 +143,7 @@ async function main() {
     throw Error(failures.map((result) => result.reason.message).join("\n"));
   fs.writeFileSync(
     sums,
-    files.map((f) => digest(f) + "  " + path.basename(f)).join("\n") + "\n",
+    files.filter(f=>!beta || f.endsWith(".dmg")).map((f) => digest(f) + "  " + path.basename(f)).join("\n") + "\n",
   );
   fs.writeFileSync(path.join(folder, "commit"), commit);
   console.log("İmzalı ve noter onaylı paketler hazır", folder);
@@ -165,6 +169,7 @@ async function buildArchitecture(arch, id) {
   const progress = (message) =>
     console.log(arch, Math.round((Date.now() - started) / 1000) + "s", message);
 
+  if (beta) fs.writeFileSync(path.join(app,"Contents/Resources/gpcode-beta.txt"),"v"+releaseVersion);
   progress("Uygulama imzalanıyor");
   await sign(require("./sign.cjs").signingOptions(app, id));
   run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app);

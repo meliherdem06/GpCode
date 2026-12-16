@@ -4,7 +4,7 @@ Başlangıç noktası c4711ba. Geliştirme dalı feature/desktop-experience. Oto
 
 ## İzinler
 
-[Claude Code](https://code.claude.com/docs/en/computer-use) ve [Codex](https://developers.openai.com/codex/app/computer-use/) sistem izinlerini uygulama paylaşımından ayrı tutuyor. GpCode yalnızca seçilen pencereyi paylaşır. Apple’ın [ekran kaydı](https://developer.apple.com/documentation/coregraphics/cgrequestscreencaptureaccess()) ve [erişilebilirlik](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions) izinlerini kullanıcı verir. [Electron](https://www.electronjs.org/docs/latest/api/system-preferences) üzerinden izin durumunu denetle. macOS yeniden başlatma isteyebilir.
+[Claude Code](https://code.claude.com/docs/en/computer-use) ve [Codex](https://developers.openai.com/codex/app/computer-use/) sistem izinlerini uygulama paylaşımından ayrı tutuyor. GpCode tek pencere ve ana ekran modlarını ayrı tutar. Masaüstü modunda list_windows uygulama adlarını döndürür. view_window ve focus_window için uygulama oturumu bazında onay alınır. Paylaşımı durdurmak tüm hedefleri ve onayları siler. Apple’ın [ekran kaydı](https://developer.apple.com/documentation/coregraphics/cgrequestscreencaptureaccess()) ve [erişilebilirlik](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions) izinlerini kullanıcı verir. [Electron](https://www.electronjs.org/docs/latest/api/system-preferences) üzerinden izin durumunu denetle. macOS yeniden başlatma isteyebilir.
 
 İlk incelemede pencere listesinin platform değişkenini gölgelediği ve tarayıcı ayarlarının yalnızca üst projenin masaüstü köprüsünü tanıdığı görüldü.
 
@@ -34,3 +34,11 @@ Sol panelden **Eklentiler**’i açın. **Codex** veya **Claude Code** sekmesini
 - Kataloglar sağlayıcının komut satırı aracından okunur. **Yenile** güncel listeyi tekrar okur. Eklenti paketleri GpCode yükleyicisine dahil edilmez.
 
 Kaynaklar [OpenAI eklentileri](https://github.com/openai/plugins), [Claude Code eklentileri](https://github.com/anthropics/claude-plugins-official) ve [Claude Code eklenti yönetimi](https://code.claude.com/docs/en/discover-plugins).
+
+## Beta testi
+
+Ayarlar → Hakkında → Beta testi sekmesindeki anahtar ilk kurulumda kapalıdır. Atölye’de aynı seçenek ayarlar altındadır. Etkinleştirilince hemen, uygulama açıldığında ve altı saatte bir GitHub’daki son 30 yayın kontrol edilir. Yalnızca yayımlanmış, taslak olmayan ve v1.1.8-beta.12 biçiminde etiketlenmiş ön sürümler değerlendirilir. Normal Git değişiklikleri ve test arşivleri bu kanala dahil değildir. Anahtarı kapatmak indirmeyi iptal eder ve kararlı güncelleme denetimini yeniden başlatır. Yüklü uygulamayı geriye döndürmez.
+
+Mac yayın iş akışında main dalında elle çalıştırırken beta seçilirse imzalı ve noter onaylı DMG dosyaları ayrı bir GitHub ön sürümüne yüklenir. Etiket, package.json sürümü ve iş akışının çalıştırma numarasıyla oluşturulur. Latest değişmez. Test için kullanılan yerel ad hoc derlemeler yayın paketi değildir.
+
+İndirilenler klasöründe dosya boyutu ve GitHub SHA-256 özeti denetlenir. Mac üzerinde Developer ID ekip kimliği ve Gatekeeper onayı da gerekir. Mevcut dosyanın üzerine yazılmaz. Kurulum kullanıcıya aittir. Windows x64 için aynı etiketteki GpCode-Windows-1.1.8-x64.exe biçiminde ayrı yüklenmiş paket gerekir. Microsoft Store kurulumları kendi güncelleme yolunu korur.

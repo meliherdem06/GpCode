@@ -50,6 +50,22 @@ gp.upgrade(({ msg, ready, next, failed, phase, percent, transferred, total }) =>
 
 });
 $("#install").onclick = () => gp.send("updates", { op: "install" });
+async function betaSetting(op) {
+  const toggle=$("#beta-toggle");
+  toggle.disabled=true;
+  try {
+    const info=await gp.send("updates",{op:"beta-"+op});
+    $("#beta-panel").hidden=!info?.available;
+    toggle.checked=!!info?.enabled;
+    $("#beta-show").hidden=$("#beta-check").hidden=!toggle.checked;
+    if(info?.blocked)$("#release").textContent="Güncelleme işlemi bitince tekrar dene.";
+  } catch { $("#release").textContent="Beta ayarı okunamadı."; }
+  finally { toggle.disabled=false; }
+}
+$("#beta-toggle").onchange=e=>betaSetting(e.target.checked?"on":"off");
+$("#beta-check").onclick=()=>betaSetting("check");
+$("#beta-show").onclick=()=>betaSetting("show");
+betaSetting("state");
 $("#check").onclick = () => gp.send("updates", { op: "menu" });
 $("#releases").onclick = () => gp.send("updates", { op: "releases" });
 $("#about").onclick = () => gp.send("about").catch(error);
