@@ -2,13 +2,27 @@
 
 [Kurulum ve indirme](../README.md#install)
 
-**Türkçe arayüz (1.1.2 ve sonrası)** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin. İngilizceye dönmek için **Ayarlar → Genel → Dil → English** yolunu kullanın. Bazı gelişmiş ayarlar ve sağlayıcı mesajları İngilizce kalabilir. Dil listesinde Türkçe görünmüyorsa uygulamayı güncelleyin. Intel Mac’te Atölye zaten Türkçedir.
+**Türkçe arayüz** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin. İngilizceye dönmek için **Ayarlar → Genel → Dil → English** yolunu kullanın. Bazı gelişmiş ayarlar ve sağlayıcı mesajları İngilizce kalabilir. Dil listesinde Türkçe görünmüyorsa uygulamayı güncelleyin. Intel Mac’te Atölye zaten Türkçedir.
 
-## GpCode 1.1.2 · Apple Silicon ve Windows x64
+## GpCode 2.0 · Apple Silicon ve Windows x64
+
+Bir proje açıp sol panelden **Görev merkezi**’ni seçin. Sohbetleri başlığa veya duruma göre arayabilir, çalışan görevleri durdurabilir ve onay bekleyen sohbetleri açabilirsiniz.
+
+![Örnek takvim projesinin İngilizce arayüzünde altı sohbet, çalışan iki görev ve bir onay isteği](../.github/readme/2.0/tasks.png)
+
+- **Karşılaştır** ile aynı soruyu iki modele veya hesaba gönderin. **Ajan ekibi** ile mimar, kod inceleme ve test uzmanı rollerine model seçin. Karşılaştırma iki, ekip üç istek kullanır. Bulguları birleştirmek için bir ek istek gerekir.
+- **Hesaplar** üzerinden kalan limitleri karşılaştırın. **Sohbet taşı** ile son 12 mesajdan en fazla 8.000 karakteri gözden geçirip başka bir modelle devam edin.
+- **Proje hafızası** açıkken kaydettiğiniz notlar yeni mesajlarla modele gönderilir. Notlara parola veya anahtar eklemeyin.
+- **Proje haritası** üzerinden bir dosyanın bağımlılıklarını ve o dosyayı kullanan kaynakları inceleyin.
+- **Hata düzelt** ile hata çıktısını düzenleyip yeni bir sohbet başlatın. **Geri al** için sağlayıcı desteği ve hazır bir kontrol noktası gerekir. Geri yükleme, sonraki elle düzenlemelerin üzerine yazabilir.
+
+[Proje araçları ve kullanım sınırları](./desktop-update.md) · [Ajan ekibi ekranı](../.github/readme/2.0/team.png) · [Proje haritası ekranı](../.github/readme/2.0/map.png)
+
+### Kurulum ve cihazlar
 
 İki sistem aynı masaüstü arayüzünü ve proje kodunu kullanır. Windows kurulumu için GpCode sürümlerinden x64 EXE’yi çalıştırın. Önceki Windows kurulumunun profilleri aynı kullanıcı dizininde kalır. Intel Mac’te Atölye kullanılır.
 
-Windows’ta PowerShell terminali, Windows erişilebilirlik denetimleri ve Android SDK kullanılabilir. iPhone simülatörü için macOS, Xcode ve bir iOS çalışma zamanı gerekir. Windows’ta Android Studio ile bir sanal cihaz oluşturun. AndroidManifest.xml bulunan standart Android projelerinde Device paneli otomatik açılır ve yerel bir sanal cihaz seçilir. Android SDK konumunu gerektiğinde ANDROID_HOME değişkeniyle belirtin.
+Windows’ta PowerShell terminali ve Android SDK kullanılabilir. iPhone simülatörü için macOS, Xcode ve bir iOS çalışma zamanı gerekir. Windows’ta Android Studio ile bir sanal cihaz oluşturun. AndroidManifest.xml bulunan standart Android projelerinde Device paneli otomatik açılır ve yerel bir sanal cihaz seçilir. Android SDK konumunu gerektiğinde ANDROID_HOME değişkeniyle belirtin.
 
 [Depo düzeni, derleme ve testler](development.md)
 

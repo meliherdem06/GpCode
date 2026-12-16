@@ -4,38 +4,58 @@
   </a>
 </p>
 
-<h1 align="center">GpCode</h1>
+<h1 align="center">GpCode 2.0</h1>
 
-<p align="center">An open-source workspace for coding agents on macOS and Windows.</p>
-
-[2.0 · Görev merkezi ve proje araçları](docs/desktop-update.md)
+<p align="center">Run coding agents, review changes and test your project in one desktop workspace.</p>
 
 <p align="center">
-  <a href="https://github.com/meliherdem06/GpCode/releases/latest"><strong>Download</strong></a> ·
-  <a href="https://github.com/meliherdem06/GpCode/releases/latest">Windows</a> ·
+  <a href="https://github.com/meliherdem06/GpCode/releases/latest"><strong>Download for macOS or Windows</strong></a> ·
+  <a href="#install">Install</a> ·
   <a href="#command-line">CLI</a> ·
   <a href="./docs/README.md">Türkçe</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://github.com/meliherdem06/GpCode/issues">Issues</a>
 </p>
 
-<p align="center">
-  <a href="https://github.com/meliherdem06/GpCode/releases/latest">
-    <img src="./.github/readme/hero.png" width="100%" alt="GpCode with the project sidebar on the left, a new thread in the center and the right panel open to the tool picker" />
-  </a>
-</p>
+![GpCode 2.0 Task center showing six Calendar threads, two running tasks and one approval request](./.github/readme/2.0/tasks.png)
 
-GpCode keeps your project, coding agents and developer tools in one window. Ask Codex to make a change, review the diff, then open the iPhone Simulator next to the conversation.
+*Screenshots show the GpCode 2.0 panels with sample data from a Calendar project.*
 
-On Apple Silicon and Windows x64, you can use Codex, Claude Code and other supported agents through the same workspace. Intel Macs use the Atölye interface.
+## What's new in 2.0
 
-## What you get
+Open a project and choose **Task center** in the sidebar. Search threads by title or status, stop a running task, or open a thread that needs your approval. These tools are available on Apple Silicon and Windows x64. Intel Macs use the classic Atölye interface.
 
-- **Separate accounts.** Keep ChatGPT sign-ins separate and switch accounts without changing project folders.
-- **Model controls.** Choose a model and adjust reasoning effort when the model supports it.
-- **Project tools.** Open files, run terminal commands and review Git changes alongside the conversation.
-- **Device preview.** Open an Xcode project on Apple Silicon to bring up the iPhone Simulator in the right panel. You need Xcode and an installed iOS runtime.
-- **Updates.** Starting with 1.0, GpCode can reuse unchanged parts of the installed app. It downloads the full package if a differential update fails.
+### Compare answers or ask a team
+
+Use **Compare** to send one question to two models or accounts in separate threads. For a broader review, open **Agent team** and pick a model for each role. The architect, reviewer and test engineer each get the same question and instructions to analyze the project without editing files.
+
+![Agent team with three model selectors and a question about a daylight saving time bug](./.github/readme/2.0/team.png)
+
+Compare uses two requests and Agent team uses three. Once all replies arrive, **Synthesize** uses one more request to reconcile the findings and propose a plan.
+
+### Trace a change through the project
+
+Select a file in **Project map** to see which files use it and which dependencies it imports. In the Calendar example, three views use `events.ts`, which in turn imports the recurrence and time zone modules.
+
+![Project map showing the views that use events.ts and the two modules it imports](./.github/readme/2.0/map.png)
+
+After you approve the local folder, the map refreshes every eight seconds while open. It scans up to 1,200 source files and shows the links it can resolve.
+
+### Continue work across models
+
+| Tool | What you can do |
+| --- | --- |
+| **Accounts** | Compare reported quotas and switch to another account that supports the selected model. |
+| **Project memory** | Save decisions and test commands locally. When enabled, GpCode sends these notes with new prompts to the selected model. Keep secrets out of the notes. |
+| **Transfer chat** | Review and edit up to 8,000 characters from the last 12 user and assistant messages before starting a new thread. The original thread stays available. |
+| **Fix error** | Review a captured error or paste your own, remove sensitive details and start a fix in a new thread. |
+| **Undo** | Restore a file checkpoint when the provider supports it. Restoring can overwrite manual edits made after the checkpoint. |
+
+## Workspace tools
+
+- **Agents and plugins** — Connect Codex or Claude Code, choose a model and adjust reasoning effort where supported. Browse provider catalogs under **Plugins** and manage MCP servers.
+- **Files, terminal and Git** — Open files, run tests and review diffs alongside a conversation.
+- **Device preview** — Test an iPhone app on Apple Silicon with Xcode and an iOS runtime, or select an Android virtual device on Windows with the Android SDK.
 
 ## Install
 
@@ -47,11 +67,11 @@ On Apple Silicon and Windows x64, you can use Codex, Claude Code and other suppo
 | macOS · Intel | [Mac release · choose x64](https://github.com/meliherdem06/GpCode/releases/latest) |
 | Windows · x64 | [Windows release · choose the EXE](https://github.com/meliherdem06/GpCode/releases/latest) |
 
-**EN** — On Windows, run the x64 EXE. On Mac, open the DMG and drag GpCode to Applications. For versions before 1.0, unzip the archive first.
+**EN** — On Windows, run the x64 EXE. On Mac, open the DMG and drag GpCode to Applications.
 
-**TR** — Windows’ta x64 EXE’yi çalıştırın. Mac’te DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin. 1.0 öncesi sürümlerde önce ZIP’i açın.
+**TR** — Windows’ta x64 EXE’yi çalıştırın. Mac’te DMG’yi açıp GpCode’u Uygulamalar’a sürükleyin.
 
-**Türkçe arayüz** — GpCode 1.1.2 ve sonrasında Windows x64 ve Apple Silicon için **Settings → General → Language → Türkçe** seçin.
+**Türkçe arayüz** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin.
 
 ### Command line
 
@@ -83,6 +103,7 @@ GpCode is free and open source. You use your own provider accounts. Each provide
 
 ## Documentation
 
+- [GpCode 2.0 · Görev merkezi ve proje araçları](./docs/desktop-update.md)
 - [Türkçe kullanım kılavuzu](./docs/README.md)
 - [Build, sign and publish for macOS](./platforms/macos/README.md)
 - [Repository layout, Windows builds and testing](./docs/development.md)
@@ -93,7 +114,7 @@ GpCode is free and open source. You use your own provider accounts. Each provide
 | --- | --- |
 | [apps](./apps) | Desktop entry point, browser UI and CLI |
 | [packages/core](./packages/core) | Accounts, quota, models, projects, Git, devices and terminal |
-| [packages/workbench](./packages/workbench) | Local server, shared client, branding and window sharing |
+| [packages/workbench](./packages/workbench) | Local server, shared client, branding and project tools |
 | [platforms](./platforms) | Native helpers, macOS DMG and Windows NSIS packaging |
 | [tests](./tests) | Unit and integration suites |
 
