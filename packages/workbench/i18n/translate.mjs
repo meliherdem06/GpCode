@@ -1,6 +1,6 @@
 // GT entries may contain rich text, plural rules or named placeholders.
 // Only reorder known templates. Pass every other structured entry through.
-export function localize(catalog, words) {
+export function localize(catalog, words, translations = {}) {
   const templates = new Map([
     ['["Set up ",["provider"]]', ([, name]) => [name, " kurulumunu başlat"]],
     ['["Set up ",["agent"]]', ([, name]) => [name, " kurulumunu başlat"]],
@@ -71,9 +71,10 @@ export function localize(catalog, words) {
   ]);
   return Object.fromEntries(
     Object.entries(catalog).map(([key, value]) => {
+      const translated = Object.hasOwn(translations, key) ? translations[key] : value;
       if (typeof value === "string")
-        return [key, Object.hasOwn(words, value) ? words[value] : value];
-      return [key, templates.get(JSON.stringify(value))?.(value) ?? value];
+        return [key, Object.hasOwn(words, value) ? words[value] : translated];
+      return [key, templates.get(JSON.stringify(value))?.(value) ?? translated];
     }),
   );
 }

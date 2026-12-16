@@ -34,7 +34,8 @@ function installTurkish(assets) {
       '";\n' +
       translate +
       "\nexport default localize(en, " +
-      JSON.stringify(require("./tr.json")) +
+      JSON.stringify(require("./tr.json")) + ", " +
+      JSON.stringify(require("./catalog.tr.json")) +
       ");\n",
   );
   fs.writeFileSync(file, code);

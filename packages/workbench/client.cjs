@@ -79,6 +79,7 @@ function patchClient(client) {
   fs.copyFileSync(path.join(__dirname, "snapshot.mjs"), path.join(assets, "gp-snapshot.js"));
   fs.copyFileSync(path.join(__dirname, "limit-popover.mjs"), path.join(assets, "gp-limits.js"));
   fs.copyFileSync(path.join(__dirname, "desktop.css"), path.join(assets, "gp-desktop.css"));
+  fs.copyFileSync(path.join(__dirname, "i18n/messages.mjs"), path.join(assets, "gp-messages.js"));
   addLicenseNotices(client);
   let frames = false,
     hooked = false,
@@ -332,11 +333,18 @@ function patchClient(client) {
     if (file.endsWith(".js")) src = require("./branding.cjs").brand(src);
     // Provider diagnostics also arrive at runtime from the bundled server.
     // Only transform display fields, never a chat message or a user file.
+    if (file.startsWith("assets/UsageAccessDialog-") || file.startsWith("assets/ProviderModelPicker-")) {
+      src = 'import {providerMessage as gpProviderMessage} from "./gp-messages.js";\n' + src;
+    }
+    if (file.startsWith("assets/UsageAccessDialog-")) {
+      src = src.replaceAll("e.unavailable.message??", "gpProviderMessage(e.unavailable.message)??")
+        .replace("):n.message??null", "):gpProviderMessage(n.message)??null");
+    }
     if (file.startsWith("assets/ProviderModelPicker-")) {
       const diagnostic = "return e.compatibilityAdvisory.message;if(e.message)return e.message;";
       if (!src.includes(diagnostic)) throw Error("Provider diagnostics changed");
       src = src.replace(diagnostic,
-        'return e.compatibilityAdvisory.message.replaceAll("T3 Code","GpCode");if(e.message)return e.message.replaceAll("T3 Code","GpCode");');
+        'return e.compatibilityAdvisory.message.replaceAll("T3 Code","GpCode");if(e.message)return gpProviderMessage(e.message).replaceAll("T3 Code","GpCode");');
     }
     if (file.startsWith("assets/welcome-"))
       src = src.replaceAll("compatibilityAdvisory?.message??", 'compatibilityAdvisory?.message?.replaceAll("T3 Code","GpCode")??');

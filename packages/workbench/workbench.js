@@ -423,12 +423,12 @@ async function launch(opts) {
       selectingWindow = false;
     }
   };
+  let turkish = app.getLocale().startsWith("tr");
   const setMenu = () =>
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
         ...(windows ? [] : [{ role: "appMenu" }]),
-        { role: "editMenu" },
-        { role: "viewMenu" },
+        ...require("./native-menus").editingMenus(turkish),
         {
           label: "GpCode",
           submenu: [
@@ -547,6 +547,11 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  ipcMain.on("gp:language", (event, tr) => {
+    if (typeof tr !== "boolean" || tr === turkish || !trustedFrame(event, web, engine?.origin)) return;
+    turkish = tr;
+    setMenu();
+  });
   let pickerBusy = false;
   ipcMain.handle("gp:capture-area", async (event) => {
     if (pickerBusy || !win.isFocused() || !trustedFrame(event, web, engine?.origin)) return false;

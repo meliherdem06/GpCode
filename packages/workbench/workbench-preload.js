@@ -165,6 +165,11 @@ if (process.isMainFrame) {
 }
 
 if (process.isMainFrame) {
+  window.addEventListener("DOMContentLoaded", () => {
+    const sync = () => ipcRenderer.send("gp:language", document.documentElement.lang.startsWith("tr"));
+    new MutationObserver(sync).observe(document.documentElement, {attributeFilter:["lang"]});
+    sync();
+  }, {once:true});
   window.addEventListener("keydown", (event) => {
     if (event.defaultPrevented || event.repeat || event.altKey || !event.shiftKey ||
         event.code !== "KeyY" || (process.platform === "darwin" ? !event.metaKey : !event.ctrlKey) ||
