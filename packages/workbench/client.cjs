@@ -88,6 +88,8 @@ function patchClient(client) {
     about = false,
     privacy = false;
   fs.copyFileSync(path.join(__dirname,"plugin-panel.mjs"),path.join(assets,"gp-plugins.js"));
+  for (const [file,output] of [["studio.mjs","gp-studio.js"],["studio-core.mjs","gp-studio-core.js"],["studio.css","gp-studio.css"]])
+    fs.copyFileSync(path.join(__dirname,file),path.join(assets,output));
   let toolsPatched = false;
   let linkPatches = 0;
   for (const file of [
@@ -110,11 +112,29 @@ function patchClient(client) {
       .replaceAll("https://t3.codes/download", links.releases)
       .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
       .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
+    if(file.startsWith("assets/SettingsPanels-")) {
+      // Our custom sidebar has its own fixed navigation.
+      if (!src.includes("(0,$.jsx)(Un,{})")) throw Error("Navigation preferences changed");
+      src=src.replace("(0,$.jsx)(Un,{})","null");
+    }
+    if(file.startsWith("assets/ConnectionsSettings-")) {
+      // Keep real paired clients, tunnel controls and device approval.
+      // T3 cloud, desktop-host controls and its server version don't describe GpCode.
+      src=src.replace("children:[ve,ye,be,xe]","children:[be,xe]")
+        .replace('on?(0,Q.jsx)(Pi,{title:d({$_hash:`32f50e2de26da758`','false?(0,Q.jsx)(Pi,{title:d({$_hash:`32f50e2de26da758`')
+        .replaceAll('=()=>(0,Q.jsx)(Pi,{title:u(`network-access`)','=()=>false&&(0,Q.jsx)(Pi,{title:u(`network-access`)');
+    }
+    if(file.startsWith("assets/_chat.settings.diagnostics-") && file.endsWith(".js")) {
+      const monitor="(0,J.jsx)(vt,{environmentId:n},r)";
+      if(!src.includes(monitor))throw Error("Monitor panel changed");
+      src=src.replace(monitor,"null");
+    }
     if (file.startsWith("assets/_chat.settings.tools-")) {
       const marker = "Z.jsxs)(q,{children:[V,H,C.dialog]";
       if (src.split(marker).length !== 2) throw Error("Tools settings layout changed");
       src = 'import {PluginPanel as GpPlugins} from "./gp-plugins.js";\n' +
         src.replace(marker, "Z.jsxs)(q,{children:[(0,Z.jsx)(GpPlugins,{}),V,H,C.dialog]");
+      src=src.replace("q,{children:(0,Z.jsx)(xe,{id:`mcp-servers`,title:n,children:null})}", "q,{children:(0,Z.jsx)(GpPlugins,{noEnvironment:true})}");
       toolsPatched = true;
     }
     if (file.startsWith("assets/diffRendering-") && file.endsWith(".js")) {
@@ -195,6 +215,22 @@ function patchClient(client) {
       src = 'import {LimitPopover} from "./gp-limits.js";\n' + src.replace(button,
         button.replace("aj,{icon:", "LimitPopover,{Item:aj,icon:").replace("onClick:b", "navigate:b"));
 
+      // Tools also hosts local plugins independent of the upstream MCP gateway.
+      const nav='function DF(e,t){return kF[`${+!!e}${+!!t}`]}';
+      if(!src.includes(nav)) throw Error("Settings navigation changed");
+      const hiddenIds=["navigation-entries","update-track","cli-command","t3-connect","network-access","publish-agent-activity","wsl-backend","tailscale-https"];
+      const visible='e=>!["/settings/labs","/settings/secrets"].includes(e.to)&&!'+JSON.stringify(hiddenIds)+'.includes(e.id)';
+      if(!src.includes("RF=new Map(LF.map")||!src.includes("function YF(e){return LF.filter")) throw Error("Settings search changed");
+      src=src.replace(nav,'function DF(){return kF["01"]}')
+        .replace('paths:t.paths.filter(t=>!e.has(t))','paths:t.paths.filter(t=>t!=="/settings/labs"&&!e.has(t))')
+        .replace("RF=new Map(LF.map","gpSearch=LF.filter("+visible+"),RF=new Map(LF.map")
+        .replace("function YF(e){return LF.filter","function YF(e){return gpSearch.filter")
+        .replace("function QF(e,t=LF,","function QF(e,t=gpSearch,")
+        .replace('[`/settings/beta`,`/settings/labs`]','[`/settings/beta`,`/settings/about`],[`/settings/labs`,`/settings/general`],[`/settings/secrets`,`/settings/general`]')
+        .replace('"/settings/tools":J(`Tools`)','"/settings/tools":J(`Eklentiler`)')
+        .replace('{id:`mcp-servers`,title:J(`MCP servers`)','{id:`gp-plugins`,title:J(`Eklentiler`),to:`/settings/tools`,searchTerms:[J(`plugins codex claude mcp`)]},{id:`mcp-servers`,title:J(`MCP servers`)')
+        .replace(/\{id:`(?:boring-sidebar|boring-sidebar-multiline|guest-links|secret-providers|secret-providers-add)`,[^{}]*?\},/g,"")
+        .replace('J(`Resource monitor`),J(`Host & collection`),J(`Resource timeline`),J(`Live process tree`),',"");
       // Keep the settings search labels aligned with the new panel.
       src = src.replace('"/settings/about":J(`About`)', '"/settings/about":J(`Hakkında`)');
       for (const [id, oldTitle, title] of [
@@ -226,7 +262,7 @@ function patchClient(client) {
     if (file === "index.html")
       src = src.replace(
         "<head>",
-        `<head><link rel="stylesheet" href="/assets/gp-desktop.css"><link rel="stylesheet" href="/assets/gpcode-about.css"><script>
+        `<head><link rel="stylesheet" href="/assets/gp-studio.css"><link rel="stylesheet" href="/assets/gp-desktop.css"><link rel="stylesheet" href="/assets/gpcode-about.css"><script>
  try{const k="t3code:client-settings:v1",s=JSON.parse(localStorage.getItem(k)||"{}");
  if(s.boringSidebarEnabled===undefined)s.boringSidebarEnabled=true;
  if(s.onboardingCompletedAt===undefined)s.onboardingCompletedAt=new Date().toISOString();
@@ -234,8 +270,9 @@ function patchClient(client) {
  localStorage.setItem(k,JSON.stringify(s))}catch{}
  </script>`,
       );
+    if(file.startsWith("assets/ThreadTerminalDrawer-")) src=require("./studio-patch.cjs").terminal(src);
     if (file.startsWith("assets/ChatView-")) {
-      src = require("./quota.cjs").patchQuota(src);
+      src = require("./studio-patch.cjs").chat(require("./quota.cjs").patchQuota(src));
       // useRightPanelActions, in the pinned upstream client. Reuse the normal
       // command, only for local Xcode workspaces, once per thread per launch.
       const anchor = "ne=t[30];let re=oi(ne),G;";

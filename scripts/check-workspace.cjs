@@ -163,16 +163,40 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
       .getByRole("option", { name: "System default", exact: true })
       .click();
     await page.locator('[aria-label="Dil"]').first().waitFor();
+    assert.equal(await page.locator('[data-settings-section="/settings/labs"]').count(),0);
+    assert.equal(await page.locator('[data-settings-section="/settings/secrets"]').count(),0);
+    assert.equal(await page.getByText("Gezinme bağlantıları",{exact:true}).count(),0);
+    await page.goto(engine.origin+"/settings/labs");
+    await page.locator('[aria-label="Dil"]').first().waitFor();
+    assert.equal(await page.getByText("Deneysel özellikler",{exact:true}).count(),0);
     await page.goto(engine.origin + "/");
     const nav = page.locator(".gp-navigation");
     await nav.getByText("Yeni sohbet", { exact: true }).waitFor();
+    await nav.getByText("Görev merkezi",{exact:true}).click();
+    const studio=page.locator("dialog.gp-studio[open]");
+    await studio.waitFor({timeout:8000});
+    for(const name of ["Hesaplar","Proje hafızası","Karşılaştır","Ajan ekibi","Sohbet taşı","Hata düzelt","Proje haritası","Geri al","Görev merkezi"]){
+      await studio.locator("nav").getByText(name,{exact:true}).click({timeout:3000});
+      await studio.locator("h2").filter({hasText:name}).waitFor({timeout:3000});
+    }
+    await studio.locator("nav").getByText("Proje hafızası").click();
+    await studio.locator("textarea").fill("GpCode 2.0 fixture");
+    await studio.locator("input").check();
+    await studio.getByText("Kaydet",{exact:true}).click();
+    await studio.getByText("Kaydedildi",{exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    await nav.getByText("Görev merkezi",{exact:true}).click();
+    assert.equal(await studio.locator("textarea").inputValue(),"GpCode 2.0 fixture");
+    await page.keyboard.press("Escape");
+    console.log("Nine task center tabs and project memory passed");
     await nav.locator(".gp-brand").click();
     await nav.getByText("Proje ekle", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     await nav.locator(".gp-search-toggle").click();
     await nav.locator("input:focus").waitFor();
     await page.keyboard.press("Escape");
-    await nav.getByText("Daha fazla", { exact: true }).click();
+    assert.equal(await nav.getByText("Daha fazla", {exact:true}).count(),0);
+    await nav.locator(".gp-brand").click();
     await nav.locator('a[href="/usage"]').waitFor();
     await page.keyboard.press("Escape");
     console.log(
@@ -239,7 +263,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
   } finally {
     if (browser) await browser.close();
     engine?.stop();
-    fs.rmSync(temp, { recursive: true, force: true });
+    fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
   }
 })().catch((e) => {
   console.error(e);

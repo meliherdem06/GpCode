@@ -8,7 +8,7 @@ const {
   useRef,
 } = toModule(loadReact(), 1);
 
-export function PluginPanel() {
+export function PluginPanel({noEnvironment=false}) {
   const [provider, setProvider] = useState("codex");
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
@@ -139,12 +139,12 @@ export function PluginPanel() {
     );
   return h(
     "section",
-    { className: "gp-plugins", "aria-busy": !!pending },
+    { className: "gp-plugins",id:"gp-plugins", "aria-busy": !!pending },
     h(
       "header",
       null,
       h("h2", null, t("Eklentiler", "Plugins")),
-      button(t("MCP sunucuları", "MCP servers"), (e) =>
+      !noEnvironment && button(t("MCP sunucuları", "MCP servers"), (e) =>
         e.currentTarget
           .closest(".gp-plugins")
           ?.nextElementSibling?.scrollIntoView({ block: "start" }),

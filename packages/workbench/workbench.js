@@ -108,58 +108,27 @@ async function portFor(base) {
   fs.writeFileSync(saved, String(chosen));
   return chosen;
 }
-function registerComputerUse(base) {
+function retireDesktopTool(base) {
   const file = path.join(base, "userdata/settings.json");
-  const settings = JSON.parse(fs.readFileSync(file, "utf8"));
-  const servers = (settings.mcpServers ??= {});
-  const previous = servers["gpcode-computer"];
-  const url = "${GPCODE_COMPUTER_URL}";
-  const authorization = "${GPCODE_COMPUTER_AUTHORIZATION}";
-  if (
-    previous?.transport?.url === url &&
-    previous.transport.headers?.some(
-      (header) =>
-        header.name === "Authorization" &&
-        (header.value === authorization || header.valueRedacted),
-    )
-  )
-    return;
-  servers["gpcode-computer"] = {
-    enabled: previous?.enabled ?? true,
-    transport: {
-      type: "http",
-      url,
-      headers: [
-        { name: "Authorization", value: authorization, sensitive: true },
-      ],
-    },
-  };
-  const temporary = `${file}.${process.pid}.computer`;
+  const settings = JSON.parse(fs.readFileSync(file,"utf8"));
+  const servers = settings.mcpServers;
+  if (servers?.["gpcode-computer"]?.transport?.url !== "${GPCODE_COMPUTER_URL}") return;
+  delete servers["gpcode-computer"];
+  const temp = file + "." + crypto.randomUUID();
   try {
-    fs.writeFileSync(temporary, JSON.stringify(settings, null, 2), {
-      mode: 0o600,
-    });
-    fs.renameSync(temporary, file);
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
+    fs.writeFileSync(temp,JSON.stringify(settings,null,2),{mode:0o600,flag:"wx"});
+    fs.renameSync(temp,file);
+  } finally { fs.rmSync(temp,{force:true}); }
 }
+
 async function start({
   resources,
   base,
   profiles = [],
   folder,
-  computerTransport,
 }) {
   prepare(base, resources, profiles);
-  if (computerTransport) {
-    try {
-      registerComputerUse(base);
-    } catch (error) {
-      console.error("Bilgisayar kullanımı kaydedilemedi:", error.message);
-      computerTransport = undefined;
-    }
-  }
+  retireDesktopTool(base);
   const port = await portFor(base),
     origin = "http://127.0.0.1:" + port;
   const secret = nonce(),
@@ -187,10 +156,6 @@ async function start({
     "GPCODE_COMPUTER_AUTHORIZATION",
   ])
     delete env[k];
-  if (computerTransport) {
-    env.GPCODE_COMPUTER_URL = computerTransport.url;
-    env.GPCODE_COMPUTER_AUTHORIZATION = computerTransport.headers[0].value;
-  }
   const launch = require("./runtime").launchOptions(resources, env);
   const child = spawn(launch.exe, ["--bootstrap-fd", String(launch.fd)], {
     cwd,
@@ -266,7 +231,6 @@ async function start({
         child,
         origin,
         stop,
-        computerUseRegistered: Boolean(computerTransport),
         cookie: {
           name: match[1],
           value: match[2],
@@ -340,8 +304,6 @@ async function launch(opts) {
     shell,
     dialog,
     ipcMain,
-    desktopCapturer,
-    systemPreferences,
   } = require("electron");
   const languages = app.getPreferredSystemLanguages().map(tag => tag.replaceAll("_", "-"));
   if (!languages.length) languages.push(app.getSystemLocale());
@@ -369,72 +331,7 @@ async function launch(opts) {
   const { configureAbout, helpMenu } = require("../../apps/desktop/about");
   configureAbout(app);
   const windows = process.platform === "win32";
-  const helper = path.join(
-    opts.resources,
-    windows ? "tools/GpComputerUse.exe" : "../Helpers/GpComputerUse",
-  );
-  let computer,
-    selectingWindow = false;
-  const access = require("./window-access").windowAccess({
-    mac: process.platform === "darwin", systemPreferences, desktopCapturer, shell,
-    requestScreen: () => require(path.join(path.dirname(helper), "GpScreenAccess.node"))(),
-  });
-  win.on("focus", () => {
-    if (!computer) return;
-    if (!access.allowed()) computer.revoke();
-    setMenu();
-  });
-  const askForWindow = async () => {
-    if (selectingWindow || win.isDestroyed()) return;
-    selectingWindow = true;
-    try {
-      if (!access.allowed()) return showPermissions();
-      const sources = await access.sources();
-      if (!sources || win.isDestroyed()) return;
-      const choices = [];
-      for (const source of sources) {
-        const match = /^window:(\d+):\d+$/.exec(source.id);
-        if (match && source.name)
-          choices.push({ id: Number(match[1]), label: source.name });
-      }
-      if (!choices.length) throw Error("Paylaşmak istediğin pencereyi aç.");
-      Menu.buildFromTemplate(
-        choices.map(({ id, label }) => ({
-          label,
-          click: async () => {
-            try {
-              const { response } = await dialog.showMessageBox(win, {
-                type: "question",
-                message: `“${label}” penceresi paylaşılsın mı?`,
-                detail:
-                  "GpCode’daki ajanlar bu pencerenin görüntüsünü seçili model sağlayıcısına gönderebilir ve pencerenin erişilebilir denetimlerini kullanabilir. Paylaştıktan sonra pencereyi öne getir. Bilgisayar Kullanımı menüsünden paylaşımı durdurabilirsin.",
-                buttons: ["Vazgeç", "Pencereyi paylaş"],
-                defaultId: 0,
-                cancelId: 0,
-              });
-              if (response !== 1 || win.isDestroyed()) return;
-              if (!access.allowed()) throw Error("İzinler değişti. Pencereyi yeniden seç.");
-              await computer.share(id, label);
-              setMenu();
-            } catch (error) {
-              dialog.showErrorBox("Bilgisayar kullanımı", error.message);
-            }
-          },
-        })),
-      ).popup({ window: win });
-    } catch (error) {
-      dialog.showErrorBox("Bilgisayar kullanımı", error.message);
-    } finally {
-      selectingWindow = false;
-    }
-  };
   let turkish = /^tr(-|$)/i.test(languages[0]);
-  const showPermissions = require("./permission-checklist").createChecklist({
-    BrowserWindow, ipcMain, win, access,
-    onSelect: askForWindow,
-    isTurkish: () => turkish,
-    revoke: () => { if (computer?.sharedWindow) computer.revoke(); },
-  });
   const setMenu = () =>
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
@@ -447,43 +344,6 @@ async function launch(opts) {
             { label: "Önceki sohbetler ve hesaplar", click: legacy },
           ],
         },
-        ...(computer
-          ? [
-              {
-                label: "Bilgisayar Kullanımı",
-                submenu: [
-                  ...(windows ? [] : [{
-                    label: turkish ? "İzin kontrol listesi…" : "Permission checklist…",
-                    click: showPermissions,
-                  }]),
-                  { label: "Pencere paylaş…", click: askForWindow },
-                  {
-                    label: computer.sharedWindow
-                      ? `Paylaşılıyor · ${computer.sharedWindow}`
-                      : "Pencere paylaşımı kapalı",
-                    enabled: false,
-                  },
-                  {
-                    label: "Paylaşımı durdur",
-                    enabled: Boolean(computer.sharedWindow),
-                    click: () => {
-                      computer.revoke();
-                      setMenu();
-                    },
-                  },
-                  ...(windows ? [] : [
-                    { type: "separator" },
-                    { label: access.allowed() ? "İzinler hazır" : "İzin gerekli", enabled: false },
-                    ...["Ekran Kaydı", "Erişilebilirlik"].map((name, index) => ({
-                      label: name + " ayarları…",
-                      click: () => access.open(index === 0).catch((error) =>
-                        dialog.showErrorBox("Bilgisayar Kullanımı", error.message)),
-                    })),
-                  ]),
-                ],
-              },
-            ]
-          : []),
         helpMenu(shell),
       ]),
     );
@@ -492,7 +352,6 @@ async function launch(opts) {
     closing = false;
   app.on("before-quit", () => {
     closing = true;
-    computer?.stop();
     engine?.stop();
   });
   win.on("closed", () => app.quit());
@@ -562,6 +421,12 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const mapProject=require("./project-map").mapService({dialog,win,resources:opts.resources});
+  ipcMain.handle("gp:project-map",(event,folder)=>{
+    if(!trustedFrame(event,web,engine?.origin)) throw Error("Forbidden");
+    return mapProject(folder);
+  });
+  win.once("closed",()=>ipcMain.removeHandler("gp:project-map"));
   const {cli,pluginStore} = require("./plugins");
   const managePlugins = pluginStore({
     run: cli(opts),
@@ -621,34 +486,13 @@ async function launch(opts) {
     }
   });
   try {
-    let computerTransport;
-    if (
-      (windows ||
-        (process.platform === "darwin" &&
-          Number(require("node:os").release().split(".")[0]) >= 23)) &&
-      fs.existsSync(helper)
-    ) {
-      computer = require("./computer-use").computerUse(helper);
-      try {
-        computerTransport = await computer.start();
-      } catch (error) {
-        console.error("Bilgisayar kullanımı başlatılamadı:", error.message);
-        computer = undefined;
-      }
-    }
-    engine = await start({ ...opts, computerTransport });
+    engine = await start(opts);
     if (closing) {
       engine.stop();
       return;
     }
-    if (computer && !engine.computerUseRegistered) {
-      computer.stop();
-      computer = undefined;
-    }
     setMenu();
     engine.child.once("exit", () => {
-      computer?.stop();
-      computer = undefined;
       setMenu();
       if (!closing && !win.isDestroyed()) {
         web.stop();
@@ -672,8 +516,6 @@ async function launch(opts) {
     await web.session.cookies.set(engine.cookie);
     await win.loadURL(engine.origin);
   } catch (err) {
-    computer?.stop();
-    computer = undefined;
     if (!closing) setMenu();
     engine?.stop();
     if (closing || win.isDestroyed()) return;

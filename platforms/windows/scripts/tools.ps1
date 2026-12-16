@@ -3,6 +3,7 @@ $ProgressPreference = "SilentlyContinue"
 Set-Location "$PSScriptRoot/../../.."
 $root = Join-Path $PWD ".native/tools"
 New-Item -ItemType Directory -Force -Path $root | Out-Null
+Remove-Item -LiteralPath (Join-Path $root "GpComputerUse.exe") -Force -ErrorAction SilentlyContinue
 function Get-VerifiedArchive($Url, $Name, $Hash) {
     $out = ".native/$Name"
     curl.exe --fail --location --retry 3 --output $out $Url
@@ -45,9 +46,3 @@ if ($LASTEXITCODE -ne 0) { throw 'Node extraction failed' }
 tar.exe -xf .native/win-t3.zip -C "$runtime/workbench" --strip-components 1
 if ($LASTEXITCODE -ne 0) { throw 'Workspace extraction failed' }
 Copy-Item LICENSE-T3-Code "$runtime/workbench/LICENSE"
-$fx = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319"
-$source = (Resolve-Path 'platforms/windows/ComputerUse.cs').Path
-$wpf = Join-Path $fx 'WPF'
-$output = Join-Path $root 'GpComputerUse.exe'
-& "$fx/csc.exe" /nologo /target:exe /platform:x64 "/out:$output" "/reference:$wpf\WindowsBase.dll" "/reference:$wpf\UIAutomationClient.dll" "/reference:$wpf\UIAutomationTypes.dll" /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "$source"
-if ($LASTEXITCODE -ne 0) { throw 'Computer Use helper compilation failed' }

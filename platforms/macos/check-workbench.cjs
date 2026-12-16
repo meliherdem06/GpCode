@@ -7,8 +7,6 @@ const resources = path.resolve(process.argv[2]);
 const { start } = require(path.join(resources, "app/packages/workbench/workbench.js"));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gp engine-"));
 (async () => {
-  assert.equal(typeof require(path.join(resources, "../Helpers/GpScreenAccess.node")), "function");
-  await require("./check-window.cjs")(resources, temp);
   const map = path.join(temp, "test.blockmap");
   execFileSync(path.join(resources, "gp-blockmap"), [
     "blockmap",

@@ -8,6 +8,8 @@
 
 <p align="center">An open-source workspace for coding agents on macOS and Windows.</p>
 
+[2.0 · Görev merkezi ve proje araçları](docs/desktop-update.md)
+
 <p align="center">
   <a href="https://github.com/meliherdem06/GpCode/releases/latest"><strong>Download</strong></a> ·
   <a href="https://github.com/meliherdem06/GpCode/releases/latest">Windows</a> ·

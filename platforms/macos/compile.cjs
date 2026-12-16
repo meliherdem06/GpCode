@@ -61,30 +61,6 @@ if (process.platform === "darwin") {
         path.join(contents, "Resources"), "darwin-" + arch
       );
       compile(arch, path.join(contents, "Helpers/GpDictate"));
-      if (arch === "arm64") {
-        const headers = path.resolve(path.dirname(process.execPath), "../include/node");
-        fs.accessSync(path.join(headers, "node_api.h"));
-        execFileSync("xcrun", [
-          "clang", "-bundle", "-undefined", "dynamic_lookup", "-arch", "arm64",
-          "-mmacosx-version-min=14.0", "-I", headers, "-framework", "CoreGraphics",
-          path.join(__dirname, "ScreenAccess.c"),
-          "-o", path.join(contents, "Helpers/GpScreenAccess.node"),
-        ], { stdio: "inherit" });
-        execFileSync(
-          "xcrun",
-          [
-            "swiftc",
-            "-parse-as-library",
-            "-O",
-            "-target",
-            "arm64-apple-macosx14.0",
-            path.join(__dirname, "ComputerUse.swift"),
-            "-o",
-            path.join(contents, "Helpers/GpComputerUse"),
-          ],
-          { stdio: "inherit" },
-        );
-      }
       for (const key of [
         "NSMicrophoneUsageDescription",
         "NSSpeechRecognitionUsageDescription",

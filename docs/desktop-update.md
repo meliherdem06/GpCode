@@ -1,26 +1,22 @@
 # Masaüstü güncellemesi
+## GpCode 2.0
 
-Başlangıç noktası c4711ba. Geliştirme dalı feature/desktop-experience. Otomatik yayın yok.
+Görev merkezi, Windows x64 ve Apple Silicon çalışma alanlarında açılır. Intel Mac paketi klasik Atölye arayüzünü korur.
 
-## İzinler
+- Projendeki sohbetleri ara, çalışan işleri durdur ve onay bekleyenleri aç.
+- Hesaplar ekranında bildirilen kalan limitleri karşılaştır. Uyumlu hesaba geçmek için seçili modelin o hesapta bulunması gerekir.
+- Proje hafızasını açtığında kaydettiğin notlar yeni mesajlarla birlikte modele gider. Yerel notlara sır veya parola yazma.
+- İki modeli karşılaştır veya aynı görevi üç inceleme ajanına gönder. Sonuçları birleştirmek ek bir istek kullanır.
+- Sohbet taşıma son 12 mesajdan en fazla 8.000 karakteri düzenleyip başka modelde devam ettirir. Dosyalar ve eski sohbet yerinde kalır.
+- Hata düzeltme için terminalden yakalanan metni kontrol et veya hatayı yapıştır. Düzeltmeyi yeni sohbette başlat.
+- Harita, onay verdiğin proje klasöründeki dosyaları ve çözümlenebilen kaynak bağlantılarını açıkken sekiz saniyede bir tarar. Büyük projelerde ilk 1.200 kaynak dosyasıyla sınırlıdır.
+- Geri alma için sağlayıcı desteği ve hazır dosya kontrol noktası gerekir. Noktadan sonra yaptığın elle düzenlemeler kaybolabilir.
 
-[Claude Code](https://code.claude.com/docs/en/computer-use) ve [Codex](https://developers.openai.com/codex/app/computer-use/) sistem izinlerini uygulama paylaşımından ayrı tutuyor. GpCode yalnızca seçilen pencereyi paylaşır. Apple’ın [ekran kaydı](https://developer.apple.com/documentation/coregraphics/cgrequestscreencaptureaccess()) ve [erişilebilirlik](https://developer.apple.com/documentation/applicationservices/1459186-axisprocesstrustedwithoptions) izinlerini kullanıcı verir. [Electron](https://www.electronjs.org/docs/latest/api/system-preferences) üzerinden izin durumunu denetle. macOS yeniden başlatma isteyebilir.
 
-İlk incelemede pencere listesinin platform değişkenini gölgelediği ve tarayıcı ayarlarının yalnızca üst projenin masaüstü köprüsünü tanıdığı görüldü.
-
-## Uygulama ve doğrulama
-
-- Apple Silicon ve macOS 14+ üzerinde Bilgisayar Kullanımı → Pencere paylaş yolunu açın. Erişilebilirlik ve Ekran Kaydı izinleri ayrı denetlenir. Paylaşım onayından sonra hedef pencereyi öne getirin. Pencereyi kapatmak, taşımak veya yeniden boyutlandırmak eski kareyi geçersiz kılar. Menüden paylaşımı durdurun. Metin girişi odaklanan, güvenli olmayan erişilebilir alanlara yöneliktir. Sistem genelinde tuş gönderilmez.
 - GpCode’un masaüstü bağlantısını tarayıcı ayarlarında tanıyın. Anlık görüntüler sayfasından sistemin etkileşimli alan seçicisini kullanın. İsteğe bağlı kısayol sadece GpCode odaktayken çalışır. Seçilen görüntüyü sohbete yapıştırmak ayrı bir kullanıcı işlemidir.
 - Projeye göre gruplama, kenar çubuğunu henüz özelleştirmemiş profillerde varsayılandır. Önceden kaydedilen tercih korunur. Kullanım düğmesi mevcut limit bileşenini açar. Tüm limitleri görüntüle bağlantısı tam sayfaya gider.
 - Türkçe katalog, sabitlenmiş istemcinin ileti kimliklerine bağlıdır. Taslaklar yerel [OPUS-MT](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr) çevirileriyle genişletildi. Sık kullanılan mesajlar, izinler, uyarılar ve ayarlar elle gözden geçirildi. Uygulamada çeviri servisi veya model çalışmaz. Kullanıcı içeriği ve günlükler çevrilmez. Yeni bir üst sürüme geçerken yer tutucuları yeniden denetleyin.
 - Yerel test için Node 24 ile `npm test` çalıştırın. Hazırlanmış Linux çalışma alanı paketinde `CHROMIUM=/usr/bin/chromium node scripts/check-workspace.cjs /path/to/workbench` komutu çevrimdışı katalog yapısını, profilin yeniden açılmasını ve Türkçe limit geçişini sınar. Testte işletim sistemi seçicisinin yerine bir test işlevi kullanılır.
-- Mac derlemesinde geçici bir test penceresi kullanılır. Yetkiler yoksa test bunu bildirir. Test erişim izni vermez ve sistem genelinde giriş üretmez.
-
-## 1.1.6 sonrası geliştirme dalı
-
-- Apple Silicon’da Bilgisayar Kullanımı → İzin kontrol listesi üzerinden her iki izni ayrı ayrı isteyin. GpCode ekran erişimini doğrudan [CGRequestScreenCaptureAccess](https://developer.apple.com/documentation/coregraphics/cgrequestscreencaptureaccess()) ile ister. Bu adımda ekran görüntüsü alınmaz, sistem sesi kaydedilmez. İlk istek reddedildiyse Ayarları aç düğmesi ilgili gizlilik sayfasına götürür.
-- Sistem Ayarları’ndan dönünce işaretler yenilenir. Gerekirse GpCode’u yeniden açın. İzin verilmiş olması paylaşımı başlatmaz. Pencere seçimi ve onay gerekir. İzni sonradan kaldırıp geri dönerek paylaşımın durduğunu da denetleyin.
 - Yeni profiller sistem dilini kullanır. Daha önce İngilizce olarak kaydedilen tercih için Settings → General → Language → System default seçin. Sistem dili sırası açılışta okunur.
 - Sol paneldeki proje sayacı gerçek proje sayısını gösterir. Sabitlenmiş sohbetler tek satırda gösterilir. Kullanım penceresinin üst sınırı 280 × 270 pikseldir, tüm limitlere bağlantı korunur.
 

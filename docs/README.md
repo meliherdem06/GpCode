@@ -20,12 +20,6 @@ Proje kökünde veya ios altında Xcode projesi, çalışma alanı ya da StoreKi
 
 **Geçiş** — İlk kurulumda mevcut ChatGPT giriş dosyaları bu Mac’te ayrı hesap klasörlerine kopyalanır. Oturum yenilemek için Settings → Providers kullanın. Eski sohbetler ve API profilleri GpCode → Önceki sohbetler ve hesaplar menüsünde kalır. Yeni sohbetler ayrı bir veritabanında tutulur. Intel Mac’te önceki Atölye arayüzü kullanılır.
 
-### Bilgisayar kullanımı
-
-Apple Silicon ve macOS 14 veya sonraki sürümlerde Codex ve Claude Code sohbetleri, GpCode’un `gpcode-computer` aracını kullanabilir. **Bilgisayar Kullanımı → Pencere paylaş** menüsünden açık bir pencereyi seçip paylaşımı onayla. macOS’ta Ekran Kaydı izni görüntü alma, Erişilebilirlik izni ise pencerenin denetimlerini kullanma içindir. Tıklama ve yazma için seçtiğin pencereyi öne getir.
-
-Sohbette, örneğin “Paylaştığım pencerenin ekran görüntüsünü al ve görünen denetimleri söyle” diye isteyebilirsin. Ajan, erişilebilir düğmelere basabilir ve metin alanlarını doldurabilir. Paylaşılan görüntü seçili modele gönderilebilir. **Paylaşımı durdur** erişimi keser. GpCode yeniden açıldığında pencere paylaşımı kapalı başlar.
-
 ## Önceki sohbetler ve Intel Mac · Atölye
 
 Yanıtlar ChatGPT, Claude ve Gemini’de geldikçe görünür. Beklerken **Düşünülüyor…** yazar. Codex işlem bilgisi gönderdiğinde komut, dosya veya araç durumu gösterilir. Geçmişi okumak için yukarı kaydırınca sohbet yerinde kalır.

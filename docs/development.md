@@ -27,7 +27,6 @@ Derleme için Windows x64, Git, Node.js 24, PowerShell, .NET Framework 4.8, tar,
 
 Kurulum çıktısı `dist/windows` içindedir. Kurulum kimliği `com.gpcode.windows` ve profil dizini `%APPDATA%\GpCode` korunur. Eski sürüm ayrı depodaki güncelleme akışını kullandığı için geçişte yeni EXE’yi bir kez elle çalıştırın. Yeni kurulum güncellemeleri GpCode deposundan alır.
 
-Pencere paylaşımı kullanıcının seçtiği pencereye bağlıdır. Ekran görüntüsü ve erişilebilirlik işlemleri için pencere ön planda olmalıdır. Desteklenmeyen denetimler ve parola alanları için işlem reddedilir.
 
 ## Doğrulama
 

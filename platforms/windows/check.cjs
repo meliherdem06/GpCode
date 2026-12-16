@@ -26,17 +26,9 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "GpCode check "));
     execFileSync(node, [path.join(resources, file), "--help"]);
   for (const file of [
     "app/node_modules/node-pty/prebuilds/win32-x64/conpty.node",
-    "tools/GpComputerUse.exe",
     "workbench/client/assets/gpcode-about-info.js",
   ])
     assert(fs.existsSync(path.join(resources, file)), file);
-  const refused = JSON.parse(
-    execFileSync(path.join(resources, "tools/GpComputerUse.exe"), [], {
-      encoding: "utf8",
-      input: JSON.stringify({ action: "inspect", window: 0 }),
-    }),
-  );
-  assert.ok(refused.error, "Invalid desktop window must be refused");
   const folder = path.join(temp, "Sample");
   fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, "AndroidManifest.xml"), "<manifest/>");

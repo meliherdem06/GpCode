@@ -1,0 +1,57 @@
+dialog.gp-studio{
+  --line:color-mix(in srgb,currentColor 14%,transparent);
+  --wash:color-mix(in srgb,currentColor 5%,transparent);
+  --accent:light-dark(#245cbd,#8bb7ff);
+  position:fixed; inset:0; margin:auto; padding:0; width:min(1040px,94vw); height:min(690px,88vh);
+  background:var(--background,Canvas);color:var(--foreground,CanvasText); border:1px solid var(--line);
+  border-radius:18px;box-shadow:0 24px 90px #0004;overflow:hidden;font:14px/1.5 system-ui;
+  -webkit-app-region:no-drag;
+}
+.gp-studio:not([open]){display:none}
+.gp-studio::backdrop{background:#10142061;backdrop-filter:blur(5px)}
+.gp-studio {
+ & .gp-shell{height:100%;display:grid;grid-template-columns:194px minmax(0,1fr)}
+ & nav,& section,& .gp-stack,& .gp-flow,& .gp-links,& .gp-card,& .gp-stat{display:flex;flex-direction:column;gap:14px;min-width:0}
+ & nav,& section{overflow:auto;padding:26px}
+ & nav{padding:24px 14px;gap:5px;background:var(--wash);border-right:1px solid var(--line)}
+ & nav strong{padding:6px 12px 22px;font-size:18px}
+ & small{font-size:12px;opacity:.76;overflow-wrap:anywhere}
+ & h2,& .gp-stat strong{font-size:24px;font-weight:650;letter-spacing:-.03em}
+ & h3{font-weight:600;overflow-wrap:anywhere}
+ & button,& textarea,& input:not([type=checkbox]),& select{font:inherit;color:inherit;background:var(--wash);padding:9px 12px;border-radius:9px;min-width:0;max-width:100%;border:1px solid transparent}
+ & textarea,& input:not([type=checkbox]),& select{width:100%;border-color:var(--line);user-select:text}
+ & option{background:Canvas;color:CanvasText}
+ & textarea{resize:vertical;min-height:74px}
+ & button{cursor:pointer;overflow-wrap:anywhere}
+ & button:hover:enabled{background:var(--line)}
+ & button:disabled{opacity:.45;cursor:default}
+ & nav button,& .gp-files button,& .gp-task-title{background:none;text-align:left}
+ & a,& .gp-links button{color:var(--accent)}
+ & button.is-on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-weight:600}
+ & button.gp-primary,& button.gp-primary:hover:enabled{background:#285cbe;color:white}
+ & button.gp-danger{color:light-dark(#a42a20,#ff9790)}
+ & .gp-row,& .gp-columns,& .gp-metrics,& .gp-map{display:flex;align-items:center;gap:12px;justify-content:space-between}
+ & .gp-row{flex-wrap:wrap}
+ & .gp-columns,& .gp-map{align-items:stretch}
+ & .gp-columns>*,& .gp-stat,& .gp-map>*{flex:1;min-width:0}
+ & .gp-stat,& .gp-card,& .gp-node,& .gp-empty{padding:16px;border-radius:12px;border:1px solid var(--line);gap:6px}
+ & .gp-empty{text-align:center;padding:38px 12px}
+ & .gp-task,& .gp-quota{display:grid;grid-template-columns:1fr 32% 16%;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px}
+ & .gp-quota{grid-template-columns:20% 1fr 12% 24%}
+ & progress{width:100%;accent-color:var(--accent)}
+ & .gp-spark{display:flex;gap:2px;align-items:end}
+ & .gp-spark i{width:4px;background:var(--accent);border-radius:2px}
+ & .gp-files,& .gp-flow,& pre{max-height:350px;overflow:auto}
+ & .gp-files button{width:100%}
+ & .gp-links{gap:6px}
+ & pre,& .gp-node{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.6 ui-monospace,monospace}
+ & .gp-node{text-align:center;background:var(--wash)}
+}
+@media(max-width:760px){
+ .gp-studio .gp-shell{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+ .gp-studio nav{flex-direction:row;white-space:nowrap;padding:8px}
+ .gp-studio nav>*{flex-shrink:0}
+ .gp-studio nav strong{display:none}
+ .gp-studio .gp-columns{flex-direction:column}
+ .gp-studio section{padding:14px}
+}
