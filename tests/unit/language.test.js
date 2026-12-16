@@ -44,3 +44,12 @@ test("Turkish Edit and View menus keep native shortcuts", () => {
   assert.equal(editingMenus(true)[0].submenu.find(x => x.role==="paste").label, "Yapıştır");
   assert.equal(editingMenus(true)[1].label, "Görünüm");
 });
+
+test("sidebar only localizes blank thread placeholders", async () => {
+  const {blankTitle} = await import("../../packages/workbench/i18n/messages.mjs");
+  const thread = { title:"New thread" };
+  assert.equal(blankTitle(thread,"tr"),"Yeni sohbet");
+  assert.equal(blankTitle(thread,"fr"),"New thread");
+  assert.equal(blankTitle({...thread, latestUserMessageAt:"2026-12-16"},"tr"),"New thread");
+  assert.equal(blankTitle({title:"New thread notes"},"tr"),"New thread notes");
+});

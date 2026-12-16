@@ -155,6 +155,11 @@ function patchClient(client) {
       src += "\nexport {xe as Limits, _r as preferences, vr as savePreferences};";
     }
     if (file.startsWith("assets/main-")) {
+      // Translate only the untouched title of a blank conversation, without
+      // writing translations into the shared history.
+      src = 'import {blankTitle as gpBlankTitle} from "./gp-messages.js";\n' + src
+        .replace("children:[r.title,ve]", "children:[gpBlankTitle(r),ve]")
+        .replace("children:[S.title,B?", "children:[gpBlankTitle(S),B?");
       const button = '(0,Q.jsx)(aj,{icon:(0,Q.jsx)(Vv,{}),label:r({$_hash:`883cb1fd1467ce6f`,$_tree:`Usage`}),onClick:b})';
       if (src.split(button).length !== 2) throw Error("Sidebar usage button changed");
       src = 'import {LimitPopover} from "./gp-limits.js";\n' + src.replace(button,
@@ -333,6 +338,11 @@ function patchClient(client) {
     if (file.endsWith(".js")) src = require("./branding.cjs").brand(src);
     // Provider diagnostics also arrive at runtime from the bundled server.
     // Only transform display fields, never a chat message or a user file.
+    if (file.startsWith("assets/AddProviderInstanceDialog-")) {
+      if (!src.includes("detail:e.message??")) throw Error("Provider settings changed");
+      src = 'import {providerMessage as gpProviderMessage} from "./gp-messages.js";\n' +
+        src.replaceAll("detail:e.message??", "detail:gpProviderMessage(e.message)??");
+    }
     if (file.startsWith("assets/UsageAccessDialog-") || file.startsWith("assets/ProviderModelPicker-")) {
       src = 'import {providerMessage as gpProviderMessage} from "./gp-messages.js";\n' + src;
     }

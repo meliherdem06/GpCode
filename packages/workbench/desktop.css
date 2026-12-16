@@ -60,3 +60,8 @@
 [data-chat-composer-main-surface]:focus-within {
   box-shadow: 0 4px 20px #0001, 0 0 0 1px color-mix(in srgb, var(--foreground) 27%, transparent);
 }
+[data-inline][class~="group/draft-hero"] {
+  font-family: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  letter-spacing: -.025em;
+}
+.gp-limits { overflow-wrap: anywhere; }
