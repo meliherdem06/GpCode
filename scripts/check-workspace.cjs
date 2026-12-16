@@ -88,7 +88,26 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
         },
       ]);
       await browser.addInitScript((languages) => {
+        const installed = new Set();
         window.gpWorkspace = {
+          plugins: async (provider, action, id) => {
+            if (action === "install") installed.add(id);
+            if (action === "remove") installed.delete(id);
+            const key = provider + "-sample@demo";
+            return {
+              registered: true,
+              items: [
+                {
+                  name: provider + "-sample",
+                  id: key,
+                  market: "demo",
+                  description: "fixture",
+                  installed: installed.has(key),
+                  enabled: true,
+                },
+              ],
+            };
+          },
           captureArea: async () => true,
           getPreferredSystemLanguages: () => languages,
         };
@@ -159,6 +178,24 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     console.log(
       "System language, explicit override, restart and sidebar passed",
     );
+    await nav.getByText("Eklentiler", { exact: true }).click();
+    const panel = page.locator(".gp-plugins");
+    for (const [tab, plugin] of [
+      ["Codex", "codex-sample"],
+      ["Claude Code", "claude-sample"],
+    ]) {
+      await panel.getByRole("button", { name: tab, exact: true }).click();
+      await panel.locator("input").fill(plugin);
+      await panel.getByText(plugin, { exact: true }).waitFor();
+      await panel.getByText("Kur", { exact: true }).click();
+      await panel.getByText("Kaldır", { exact: true }).click();
+      await panel.getByText("Kur", { exact: true }).waitFor();
+    }
+    await panel.getByRole("button", { name: "MCP sunucuları" }).click();
+    await page.getByText("Sunucu ekle", { exact: true }).first().click();
+    await page.getByText("Bir MCP sunucusu ekle", { exact: true }).waitFor();
+    await page.goto(engine.origin + "/");
+    console.log("Plugin controls and MCP form passed");
     const usage = page.locator(
       '[data-sidebar=footer] button[aria-label="Kullanım"]',
     );
@@ -190,12 +227,14 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     const row = page.locator("[data-thread-item] [data-sidebar-row]").first();
     await row.click({ button: "right" });
     await page.getByText("Sabitle", { exact: true }).first().click();
-    const pinned = page.locator('[data-sidebar-section="pinned"] [data-sidebar-row]').first();
+    const pinned = page
+      .locator('[data-sidebar-section="pinned"] [data-sidebar-row]')
+      .first();
     await pinned.waitFor();
     assert.ok((await pinned.boundingBox()).height <= 32);
     await pinned.hover();
-    await pinned.getByRole("button", {name: "Sabitlemeyi kaldır"}).click();
-    await pinned.waitFor({state: "hidden"});
+    await pinned.getByRole("button", { name: "Sabitlemeyi kaldır" }).click();
+    await pinned.waitFor({ state: "hidden" });
     console.log("Compact pin and unpin passed");
   } finally {
     if (browser) await browser.close();

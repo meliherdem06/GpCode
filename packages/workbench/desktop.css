@@ -344,6 +344,91 @@
   [data-sidebar="trigger"] {
   display: none;
 }
-[data-sidebar-section="pinned"] [data-sidebar-row]:not(:hover, :focus-within) [class~="group/unpin"] {
+[data-sidebar-section="pinned"]
+  [data-sidebar-row]:not(:hover, :focus-within)
+  [class~="group/unpin"] {
   opacity: 0;
+}
+
+.gp-plugins {
+  color: var(--foreground);
+  font-size: 13px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.gp-plugins :is(header, nav, footer, article) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.gp-plugins h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-right: auto;
+}
+.gp-plugins button {
+  font: inherit;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 6px 12px;
+  background: var(--muted);
+  cursor: pointer;
+}
+.gp-plugins button:hover {
+  background: var(--accent);
+}
+.gp-plugins button[data-selected="true"] {
+  background: var(--foreground);
+  color: var(--background);
+}
+.gp-plugins button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gp-plugins :is(p, small) {
+  display: block;
+  color: var(--muted-foreground);
+  line-height: 1.5;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.gp-plugins p:empty {
+  display: none;
+}
+.gp-plugins nav small {
+  margin-left: auto;
+}
+.gp-plugins input {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  width: 100%;
+  margin: 10px 0 0;
+}
+.gp-plugins article {
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  gap: 16px;
+}
+.gp-plugins article div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gp-plugins article strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gp-plugins article p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gp-plugins footer {
+  justify-content: center;
+  gap: 14px;
 }

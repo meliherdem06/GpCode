@@ -23,3 +23,14 @@ Başlangıç noktası c4711ba. Geliştirme dalı feature/desktop-experience. Oto
 - Sistem Ayarları’ndan dönünce işaretler yenilenir. Gerekirse GpCode’u yeniden açın. İzin verilmiş olması paylaşımı başlatmaz. Pencere seçimi ve onay gerekir. İzni sonradan kaldırıp geri dönerek paylaşımın durduğunu da denetleyin.
 - Yeni profiller sistem dilini kullanır. Daha önce İngilizce olarak kaydedilen tercih için Settings → General → Language → System default seçin. Sistem dili sırası açılışta okunur.
 - Sol paneldeki proje sayacı gerçek proje sayısını gösterir. Sabitlenmiş sohbetler tek satırda gösterilir. Kullanım penceresinin üst sınırı 280 × 270 pikseldir, tüm limitlere bağlantı korunur.
+
+## Eklentiler
+
+Sol panelden **Eklentiler**’i açın. **Codex** veya **Claude Code** sekmesini seçip eklentiyi arayın. **Kur** düğmesinden sonra kaynak ve hedef profili kontrol ederek onay verin. **Kurulu** filtresiyle yüklediklerinizi bulup kaldırabilirsiniz. **MCP sunucuları** düğmesi mevcut sunucu ayarlarına gider.
+
+- GpCode, paketli Codex ile kendi `shared-codex` profilini kullanır. Katalog sağlayıcı başlatıldıktan sonra hazır olur. Yalnızca Codex’in oturum ve kurulum politikasına uygun gösterdiği eklentiler listelenir. Özel bir Codex ana dizini kullanan profillere ayrıca kopyalanmaz.
+- Claude Code sekmesi yerel Claude Code komut satırı aracını gerektirir. Resmî katalog kayıtlı değilse **Resmî Claude kataloğunu ekle** ile bağlayın. Topluluk dizini sürüme göre değişebilir. Kullanıcı kapsamı aynı bilgisayardaki diğer Claude Code oturumları için de geçerlidir. Kaldırırken kalıcı eklenti verileri korunur.
+- Eklentiler kod çalıştırabilir. Kaynağa güvenmiyorsanız kurulumu iptal edin. GpCode kurulumu sağlayıcının kendi listesinde yeniden denetler. Harici hizmetlere erişim için ayrı oturum açmak gerekebilir. Eklenti mevcut sohbetinizde görünmezse yeni sohbet açın veya uygulamayı yeniden başlatın.
+- Kataloglar sağlayıcının komut satırı aracından okunur. **Yenile** güncel listeyi tekrar okur. Eklenti paketleri GpCode yükleyicisine dahil edilmez.
+
+Kaynaklar [OpenAI eklentileri](https://github.com/openai/plugins), [Claude Code eklentileri](https://github.com/anthropics/claude-plugins-official) ve [Claude Code eklenti yönetimi](https://code.claude.com/docs/en/discover-plugins).

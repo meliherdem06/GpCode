@@ -87,6 +87,8 @@ function patchClient(client) {
     autoPanel = false,
     about = false,
     privacy = false;
+  fs.copyFileSync(path.join(__dirname,"plugin-panel.mjs"),path.join(assets,"gp-plugins.js"));
+  let toolsPatched = false;
   let linkPatches = 0;
   for (const file of [
     "index.html",
@@ -108,6 +110,13 @@ function patchClient(client) {
       .replaceAll("https://t3.codes/download", links.releases)
       .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
       .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
+    if (file.startsWith("assets/_chat.settings.tools-")) {
+      const marker = "Z.jsxs)(q,{children:[V,H,C.dialog]";
+      if (src.split(marker).length !== 2) throw Error("Tools settings layout changed");
+      src = 'import {PluginPanel as GpPlugins} from "./gp-plugins.js";\n' +
+        src.replace(marker, "Z.jsxs)(q,{children:[(0,Z.jsx)(GpPlugins,{}),V,H,C.dialog]");
+      toolsPatched = true;
+    }
     if (file.startsWith("assets/diffRendering-") && file.endsWith(".js")) {
       const fallback = "language:L.pipe(W(M(`en`)))";
       if (!src.includes(fallback)) throw Error("Language default changed");
@@ -383,6 +392,7 @@ function patchClient(client) {
   }
   if (linkPatches !== 3) throw Error("Missing sign-in browser integration");
   if (!frames || !autoPanel || !hooked) throw Error("DevicePanel bulunamadı");
+  if (!toolsPatched) throw Error("Missing plugin panel");
   if (!about || !privacy) throw Error("GpCode About integration is missing");
   require("./i18n/install.cjs").installTurkish(assets);
   const info = { attribution, links, version: appVersion };
