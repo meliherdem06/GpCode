@@ -7,7 +7,7 @@ const position = {
   x: { type: "integer", minimum: 0 },
   y: { type: "integer", minimum: 0 },
 };
-const tools = [
+const baseTools = [
   {
     name: "screenshot",
     description:
@@ -76,6 +76,13 @@ function computerUse(
   helper,
   run = (args, signal) => invoke(helper, args, signal),
 ) {
+  const tools = [...baseTools];
+  if (helper?.endsWith("/GpComputerUse")) {
+    tools.push({
+      ...baseTools[2], name: "type",
+      description: "Insert text at the selection in the focused, non-secure text control under the specified screenshot coordinates.",
+    });
+  }
   const authorization = Buffer.from(`Bearer ${randomUUID()}`);
   let grant, frame, active;
   let revision = 0;
@@ -122,7 +129,7 @@ function computerUse(
           "Take a fresh screenshot and use coordinates within that image.",
         );
       if (
-        name === "fill" &&
+        (name === "fill" || name === "type") &&
         (typeof args.text !== "string" || args.text.length > 4000)
       )
         throw Error("Invalid text value.");

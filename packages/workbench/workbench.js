@@ -372,39 +372,29 @@ async function launch(opts) {
   );
   let computer,
     selectingWindow = false;
+  const access = require("./window-access").windowAccess({
+    mac: process.platform === "darwin", systemPreferences, desktopCapturer, dialog, shell, win,
+  });
+  win.on("focus", () => {
+    if (!computer) return;
+    if (!access.allowed()) computer.revoke();
+    setMenu();
+  });
   const askForWindow = async () => {
     if (selectingWindow || win.isDestroyed()) return;
     selectingWindow = true;
     try {
-      const needsScreenAccess =
-        !windows &&
-        systemPreferences.getMediaAccessStatus("screen") === "not-determined";
-      const sources = await desktopCapturer.getSources({
-        types: ["window"],
-        thumbnailSize: {
-          width: needsScreenAccess ? 1 : 0,
-          height: needsScreenAccess ? 1 : 0,
-        },
-      });
-      const windows = [];
+      const sources = await access.sources();
+      if (!sources || win.isDestroyed()) return;
+      const choices = [];
       for (const source of sources) {
         const match = /^window:(\d+):\d+$/.exec(source.id);
         if (match && source.name)
-          windows.push({ id: Number(match[1]), label: source.name });
+          choices.push({ id: Number(match[1]), label: source.name });
       }
-      if (
-        !windows.length ||
-        (!windows &&
-          systemPreferences.getMediaAccessStatus("screen") !== "granted")
-      )
-        throw Error(
-          windows
-            ? "Paylaşmak istediğin pencereyi aç."
-            : "Paylaşmak istediğin pencereyi aç ve macOS ayarlarında GpCode’a Ekran Kaydı izni ver.",
-        );
-
+      if (!choices.length) throw Error("Paylaşmak istediğin pencereyi aç.");
       Menu.buildFromTemplate(
-        windows.map(({ id, label }) => ({
+        choices.map(({ id, label }) => ({
           label,
           click: async () => {
             try {
@@ -418,9 +408,8 @@ async function launch(opts) {
                 cancelId: 0,
               });
               if (response !== 1 || win.isDestroyed()) return;
+              if (!access.allowed()) throw Error("İzinler değişti. Pencereyi yeniden seç.");
               await computer.share(id, label);
-              if (!windows)
-                systemPreferences.isTrustedAccessibilityClient(true);
               setMenu();
             } catch (error) {
               dialog.showErrorBox("Bilgisayar kullanımı", error.message);
@@ -467,16 +456,15 @@ async function launch(opts) {
                       setMenu();
                     },
                   },
-                  { type: "separator" },
-                  {
-                    label: "Ekran Kaydı ayarları…",
-                    click: () =>
-                      shell
-                        .openExternal(
-                          "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
-                        )
-                        .catch(() => {}),
-                  },
+                  ...(windows ? [] : [
+                    { type: "separator" },
+                    { label: access.allowed() ? "İzinler hazır" : "İzin gerekli", enabled: false },
+                    ...["Ekran Kaydı", "Erişilebilirlik"].map((name, index) => ({
+                      label: name + " ayarları…",
+                      click: () => access.open(index === 0).catch((error) =>
+                        dialog.showErrorBox("Bilgisayar Kullanımı", error.message)),
+                    })),
+                  ]),
                 ],
               },
             ]

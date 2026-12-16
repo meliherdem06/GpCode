@@ -38,7 +38,7 @@ private struct Window {
               let dictionary = info[kCGWindowBounds as String] as? [String: Any],
               let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
               bounds.width > 0, bounds.height > 0 else {
-            throw Failure("The selected window is no longer visible. Bring it back or select another window in GpCode.")
+            throw Failure("Seçilen pencere görünmüyor. Pencereyi aç veya yeniden seç.")
         }
         self.pid = pid
         self.owner = "\(pid):\(started.timeIntervalSince1970)"
@@ -96,32 +96,32 @@ struct ComputerUse {
             return ["pid": window.pid, "owner": window.owner]
         }
         guard request.owner == window.owner else {
-            throw Failure("The selected window changed owner. Select the window again in GpCode.")
+            throw Failure("Pencerenin sahibi değişti. Pencereyi yeniden seç.")
         }
 
         if request.action == "screenshot" {
             return try await capture(request.window, window)
         }
-        guard request.action == "click" || request.action == "fill",
+        guard request.action == "click" || request.action == "fill" || request.action == "type",
               let x = request.x, let y = request.y, x >= 0, y >= 0, x < 1, y < 1,
               request.geometry == window.geometry else {
-            throw Failure("The window changed size or position. Take a fresh screenshot.")
+            throw Failure("Pencerenin boyutu veya konumu değişti. Yeniden görüntü al.")
         }
         guard AXIsProcessTrusted() else {
-            throw Failure("Allow Accessibility for GpCode in macOS System Settings before using window actions.")
+            throw Failure("Sistem Ayarları’nda GpCode için Erişilebilirlik izni ver.")
         }
         let application = AXUIElementCreateApplication(window.pid)
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == window.pid,
               let focused = elementAttribute(application, kAXFocusedWindowAttribute),
               let focusedFrame = frame(focused), sameFrame(focusedFrame, window.bounds) else {
-            throw Failure("Bring the shared window to the front before using window actions.")
+            throw Failure("Paylaşılan pencereyi öne getir.")
         }
 
         var hit: AXUIElement?
         let screenX = window.bounds.minX + x * window.bounds.width
         let screenY = window.bounds.minY + y * window.bounds.height
         guard AXUIElementCopyElementAtPosition(application, Float(screenX), Float(screenY), &hit) == .success else {
-            throw Failure("No accessible control was found at that position.")
+            throw Failure("Bu konumda erişilebilir bir denetim bulunamadı.")
         }
         for _ in 0..<15 {
             guard let target = hit, !CFEqual(target, focused) else { break }
@@ -134,7 +134,7 @@ struct ComputerUse {
                 if AXUIElementCopyActionNames(target, &actions) == .success,
                    (actions as? [String])?.contains(kAXPressAction) == true {
                     guard AXUIElementPerformAction(target, kAXPressAction as CFString) == .success else {
-                        throw Failure("The selected control refused the click.")
+                        throw Failure("Seçilen denetim tıklamayı reddetti.")
                     }
                     return [:]
                 }
@@ -142,31 +142,40 @@ struct ComputerUse {
                       [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role),
                       let text = request.text, text.utf16.count <= 4000 {
                 guard attribute(target, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole else {
-                    throw Failure("Password fields are excluded from window actions.")
+                    throw Failure("Parola alanlarına yazılamaz.")
                 }
+                // AX targets the approved control directly. Never send global keystrokes.
+                let insert = request.action == "type"
+                if insert {
+                    guard let field = elementAttribute(application, kAXFocusedUIElementAttribute),
+                          CFEqual(field, target) else {
+                        throw Failure("Önce paylaşılan penceredeki metin alanına odaklan.")
+                    }
+                }
+                let key = (insert ? kAXSelectedTextAttribute : kAXValueAttribute) as CFString
                 var settable = DarwinBoolean(false)
-                guard AXUIElementIsAttributeSettable(target, kAXValueAttribute as CFString, &settable) == .success,
+                guard AXUIElementIsAttributeSettable(target, key, &settable) == .success,
                       settable.boolValue,
-                      AXUIElementSetAttributeValue(target, kAXValueAttribute as CFString, text as CFString) == .success else {
-                    throw Failure("The selected field does not accept text through Accessibility.")
+                      AXUIElementSetAttributeValue(target, key, text as CFString) == .success else {
+                    throw Failure("Seçilen alan Erişilebilirlik üzerinden metin girişini desteklemiyor.")
                 }
                 return [:]
             }
 
             hit = elementAttribute(target, kAXParentAttribute)
         }
-        throw Failure("No supported control was found at that position in the selected window.")
+        throw Failure("Bu konumda desteklenen bir denetim bulunamadı.")
     }
 
     @MainActor
     private static func capture(_ id: CGWindowID, _ window: Window) async throws -> [String: Any] {
         guard CGPreflightScreenCaptureAccess() else {
-            throw Failure("Allow Screen Recording for GpCode in macOS System Settings before sharing the window.")
+            throw Failure("Sistem Ayarları’nda GpCode için Ekran Kaydı izni ver.")
         }
         let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let target = content.windows.first(where: {
             $0.windowID == id && $0.owningApplication?.processID == window.pid && sameFrame($0.frame, window.bounds)
-        }) else { throw Failure("The selected window is unavailable for capture.") }
+        }) else { throw Failure("Seçilen pencerenin görüntüsü alınamıyor.") }
 
         let settings = SCStreamConfiguration()
         let scale = min(1, 1400 / max(window.bounds.width, window.bounds.height))
@@ -179,7 +188,7 @@ struct ComputerUse {
         let after = try Window(id)
         guard after.owner == window.owner, after.geometry == window.geometry,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-            throw Failure("The selected window changed during capture. Try again.")
+            throw Failure("Görüntü alınırken pencere değişti. Yeniden dene.")
         }
         return ["image": png.base64EncodedString(), "width": image.width, "height": image.height, "geometry": window.geometry]
     }
