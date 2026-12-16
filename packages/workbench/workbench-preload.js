@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld("gpWorkspace", {
+    captureArea: () => ipcRenderer.invoke("gp:capture-area"),
     openExternal: (url) => ipcRenderer.invoke("gp:open-external", url),
     checkForUpdates: () => ipcRenderer.invoke("gp:check-for-updates"),
     ...(process.platform === "darwin"
@@ -160,5 +161,15 @@ if (process.isMainFrame) {
       attributeFilter: ["lang"],
     });
     render();
+  });
+}
+
+if (process.isMainFrame) {
+  window.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.repeat || event.altKey || !event.shiftKey ||
+        event.code !== "KeyY" || (process.platform === "darwin" ? !event.metaKey : !event.ctrlKey) ||
+        localStorage.getItem("gp:snapshot") !== "1") return;
+    event.preventDefault();
+    void ipcRenderer.invoke("gp:capture-area");
   });
 }

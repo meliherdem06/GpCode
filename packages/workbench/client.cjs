@@ -76,6 +76,7 @@ function patchClient(client) {
     path.join(__dirname, "about-panel.css"),
     path.join(assets, "gpcode-about.css"),
   );
+  fs.copyFileSync(path.join(__dirname, "snapshot.mjs"), path.join(assets, "gp-snapshot.js"));
   addLicenseNotices(client);
   let frames = false,
     hooked = false,
@@ -121,6 +122,19 @@ function patchClient(client) {
     if (src.includes("https://t3.codes/privacy-policy")) {
       src = src.replaceAll("https://t3.codes/privacy-policy", links.privacy);
       privacy = true;
+    }
+    if (file.startsWith("assets/IntegrationsSettings-")) {
+      // Only remove the browser settings gate. A partial desktopBridge
+      // would break bootstrap, policy and SSH in unrelated routes.
+      const gate = "n=_(),r=!fe,i;e[0]===n";
+      if (src.split(gate).length !== 2) throw Error("Browser settings gate changed");
+      src = src.replace(gate, "n=_(),r=!fe&&!window.gpWorkspace?.captureArea,i;e[0]===n");
+    }
+    if (file.startsWith("assets/_chat.settings.snap-shot-")) {
+      const marker = "export{vt as component}";
+      if (!src.includes(marker)) throw Error("Snapshot route changed");
+      src = src.replace(marker,
+        'import {GpSnapshot} from "./gp-snapshot.js";const gpRoute=window.gpWorkspace?.captureArea&&!window.desktopBridge?GpSnapshot:vt;export{gpRoute as component}');
     }
     if (file.startsWith("assets/_chat.settings.about-")) {
       if (

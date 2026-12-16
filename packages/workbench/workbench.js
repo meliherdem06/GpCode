@@ -547,6 +547,21 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  let pickerBusy = false;
+  ipcMain.handle("gp:capture-area", async (event) => {
+    if (pickerBusy || !win.isFocused() || !trustedFrame(event, web, engine?.origin)) return false;
+    pickerBusy = true;
+    try {
+      if (windows) await shell.openExternal("ms-screenclip:");
+      else await require("node:util").promisify(require("node:child_process").execFile)(
+        "/usr/sbin/screencapture", ["-i", "-c"]);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      pickerBusy = false;
+    }
+  });
   const external = (url) => openWebLink(shell, url);
   ipcMain.handle("gp:open-external", (event, url) =>
     trustedFrame(event, web, engine?.origin) && external(url)
