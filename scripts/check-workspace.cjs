@@ -186,6 +186,17 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     await page.waitForURL("**/usage");
     await page.getByText("Sınırlar", { exact: true }).first().waitFor();
     console.log("Turkish limits popup and full usage page passed");
+    await page.goto(engine.origin + "/");
+    const row = page.locator("[data-thread-item] [data-sidebar-row]").first();
+    await row.click({ button: "right" });
+    await page.getByText("Sabitle", { exact: true }).first().click();
+    const pinned = page.locator('[data-sidebar-section="pinned"] [data-sidebar-row]').first();
+    await pinned.waitFor();
+    assert.ok((await pinned.boundingBox()).height <= 32);
+    await pinned.hover();
+    await pinned.getByRole("button", {name: "Sabitlemeyi kaldır"}).click();
+    await pinned.waitFor({state: "hidden"});
+    console.log("Compact pin and unpin passed");
   } finally {
     if (browser) await browser.close();
     engine?.stop();

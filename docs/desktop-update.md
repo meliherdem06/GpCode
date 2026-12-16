@@ -16,3 +16,10 @@ Başlangıç noktası c4711ba. Geliştirme dalı feature/desktop-experience. Oto
 - Türkçe katalog, sabitlenmiş istemcinin ileti kimliklerine bağlıdır. Taslaklar yerel [OPUS-MT](https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-en-tr) çevirileriyle genişletildi. Sık kullanılan mesajlar, izinler, uyarılar ve ayarlar elle gözden geçirildi. Uygulamada çeviri servisi veya model çalışmaz. Kullanıcı içeriği ve günlükler çevrilmez. Yeni bir üst sürüme geçerken yer tutucuları yeniden denetleyin.
 - Yerel test için Node 24 ile `npm test` çalıştırın. Hazırlanmış Linux çalışma alanı paketinde `CHROMIUM=/usr/bin/chromium node scripts/check-workspace.cjs /path/to/workbench` komutu çevrimdışı katalog yapısını, profilin yeniden açılmasını ve Türkçe limit geçişini sınar. Testte işletim sistemi seçicisinin yerine bir test işlevi kullanılır.
 - Mac derlemesinde geçici bir test penceresi kullanılır. Yetkiler yoksa test bunu bildirir. Test erişim izni vermez ve sistem genelinde giriş üretmez.
+
+## 1.1.6 sonrası geliştirme dalı
+
+- Apple Silicon’da Bilgisayar Kullanımı → İzin kontrol listesi üzerinden her iki izni ayrı ayrı isteyin. GpCode ekran erişimini doğrudan [CGRequestScreenCaptureAccess](https://developer.apple.com/documentation/coregraphics/cgrequestscreencaptureaccess()) ile ister. Bu adımda ekran görüntüsü alınmaz, sistem sesi kaydedilmez. İlk istek reddedildiyse Ayarları aç düğmesi ilgili gizlilik sayfasına götürür.
+- Sistem Ayarları’ndan dönünce işaretler yenilenir. Gerekirse GpCode’u yeniden açın. İzin verilmiş olması paylaşımı başlatmaz. Pencere seçimi ve onay gerekir. İzni sonradan kaldırıp geri dönerek paylaşımın durduğunu da denetleyin.
+- Yeni profiller sistem dilini kullanır. Daha önce İngilizce olarak kaydedilen tercih için Settings → General → Language → System default seçin. Sistem dili sırası açılışta okunur.
+- Sol paneldeki proje sayacı gerçek proje sayısını gösterir. Sabitlenmiş sohbetler tek satırda gösterilir. Kullanım penceresinin üst sınırı 280 × 270 pikseldir, tüm limitlere bağlantı korunur.

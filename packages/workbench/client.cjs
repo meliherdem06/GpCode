@@ -164,6 +164,11 @@ function patchClient(client) {
       src += "\nexport {xe as Limits, _r as preferences, vr as savePreferences};";
     }
     if (file.startsWith("assets/main-")) {
+      // Reuse the upstream one-line row, including its keyboard and drag handlers.
+      const row = "renamingTitle:x,thread:S,variant:C,variantAction:w}=e,T,E;";
+      if (src.split(row).length !== 2) throw Error("Sidebar row variant changed");
+      src = src.replace(row, row.replace("variant:C", "variant:gpVariant") +
+        'const C=e.section==="pinned"&&gpVariant==="card"?"folder":gpVariant;');
       const header = "(0,Q.jsx)(lj,{hasProjects:c.length>0,projectScope:qo";
       const chrome = "children:[Ko,(0,Q.jsx)(L_,{ref:st";
       if (src.split(header).length !== 2 || src.split(chrome).length !== 2 ||

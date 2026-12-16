@@ -344,3 +344,6 @@
   [data-sidebar="trigger"] {
   display: none;
 }
+[data-sidebar-section="pinned"] [data-sidebar-row]:not(:hover, :focus-within) [class~="group/unpin"] {
+  opacity: 0;
+}
