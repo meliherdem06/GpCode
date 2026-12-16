@@ -41,6 +41,12 @@ module.exports = {
       "win32-x64",
     );
     require("../../packages/workbench/compact.cjs").compact(resources,"win32-x64");
+    const beta = process.env.GPCODE_BETA;
+    if (beta) {
+      if (!/^[1-9]\d*$/.test(beta)) throw Error("Invalid beta number");
+      const { version } = require("../../package.json");
+      fs.writeFileSync(path.join(resources, "gpcode-beta.txt"), `v${version}-beta.${beta}`);
+    }
     const { createRequire } = require("node:module");
     const fromApp = createRequire(path.resolve(resources, "app/package.json"));
     for (const dep of ["node-pty", "electron-updater", "ws", "qrcode"]) {

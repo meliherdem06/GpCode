@@ -5,6 +5,10 @@ on:
     paths-ignore: ["platforms/macos/**", ".github/workflows/mac.yml", "docs/**", "README.md"]
   workflow_dispatch:
     inputs:
+      beta:
+        description: Beta sequence number (leave empty for stable)
+        type: string
+        required: false
       publish:
         description: Attach the tested EXE and updater files to the existing matching release
         required: false
@@ -16,6 +20,8 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 30
+    env:
+      GPCODE_BETA: ${{ inputs.beta || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Check beta channel
+        if: inputs.beta != ''
+        run: |
+          if ($env:GPCODE_BETA -notmatch '^[1-9][0-9]*$' -or '${{ inputs.publish }}' -eq 'true') {
+            throw 'Beta builds require a positive sequence number and cannot update the stable release.'
+          }
       - run: npm ci
       - run: npm run test:unit
       - run: npm run test:integration
@@ -50,6 +62,12 @@ jobs:
             if ($app -and (Get-Process t3 -ErrorAction SilentlyContinue)) { break }
           }
           if (!$app -or !(Get-Process t3 -ErrorAction SilentlyContinue)) { throw 'Installed workspace did not launch' }
+          if ($env:GPCODE_BETA) {
+            $marker = Join-Path (Split-Path $app.Path) 'resources/gpcode-beta.txt'
+            $version = node -p "require('./package.json').version"
+            if ((Get-Content -Raw $marker) -cne "v$version-beta.$env:GPCODE_BETA") { throw 'Wrong installed beta channel' }
+            Write-Output "Verified installed beta v$version-beta.$env:GPCODE_BETA"
+          }
           Stop-Process -Id $app.Id
           if (!(Test-Path dist/windows/latest.yml)) { throw 'Missing feed' }
           Get-FileHash $exe.FullName
@@ -64,7 +82,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: installer
-    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && inputs.beta == '' && inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
