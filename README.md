@@ -4,9 +4,9 @@
   </a>
 </p>
 
-<h1 align="center">GpCode 2.0</h1>
+<h1 align="center">GpCode</h1>
 
-<p align="center">Run coding agents, review changes and test your project in one desktop workspace.</p>
+<p align="center">An open-source workspace for coding agents on macOS and Windows.</p>
 
 <p align="center">
   <a href="https://github.com/meliherdem06/GpCode/releases/latest"><strong>Download for macOS or Windows</strong></a> ·
@@ -17,45 +17,41 @@
   <a href="https://github.com/meliherdem06/GpCode/issues">Issues</a>
 </p>
 
-![GpCode 2.0 Task center showing six Calendar threads, two running tasks and one approval request](./.github/readme/2.0/tasks.png)
+GpCode brings your project files, agent conversations, terminal and Git changes into one window. Open a folder, ask Codex or Claude Code to fix a bug, then review the patch and run your tests alongside the conversation.
 
-*Screenshots show the GpCode 2.0 panels with sample data from a Calendar project.*
+![GpCode workspace preview with project chats on the left, a coding conversation in the center and a Git diff on the right](./.github/readme/workspace.png)
 
-## What's new in 2.0
+*Illustrated workspace preview using GpCode’s sidebar and styles with a sample conversation and diff.*
 
-Open a project and choose **Task center** in the sidebar. Search threads by title or status, stop a running task, or open a thread that needs your approval. These tools are available on Apple Silicon and Windows x64. Intel Macs use the classic Atölye interface.
+## Working in GpCode
 
-### Compare answers or ask a team
+- **Projects and chats** — Keep conversations grouped by project. Save conventions and test commands in project memory to include them in new prompts when enabled.
+- **Accounts and models** — Switch between separate profiles, check reported usage limits and choose a model and reasoning level. To continue with another model, review the excerpt you want to transfer.
+- **Coding agents** — Compare two independent answers or ask an architect, a reviewer and a test engineer to examine the same problem. Each role uses a separate request.
+- **Task center** — Find a running task, stop it or open a conversation that needs your approval.
+- **Code review** — Trace dependencies in the project map, inspect Git diffs and send a terminal error to an agent for a fix.
+- **Device preview** — Test an iPhone app on Apple Silicon with Xcode and an iOS runtime, or use an Android virtual device on Windows with the Android SDK.
 
-Use **Compare** to send one question to two models or accounts in separate threads. For a broader review, open **Agent team** and pick a model for each role. The architect, reviewer and test engineer each get the same question and instructions to analyze the project without editing files.
+Apple Silicon and Windows x64 share the workspace shown here. Intel Macs use the classic Atölye interface.
 
-![Agent team with three model selectors and a question about a daylight saving time bug](./.github/readme/2.0/team.png)
+<details>
+<summary>Explore the project tools</summary>
 
-Compare uses two requests and Agent team uses three. Once all replies arrive, **Synthesize** uses one more request to reconcile the findings and propose a plan.
+These panels use sample data from a calendar app.
 
-### Trace a change through the project
+### Task center
 
-Select a file in **Project map** to see which files use it and which dependencies it imports. In the Calendar example, three views use `events.ts`, which in turn imports the recurrence and time zone modules.
+![Project threads, running tasks and pending approvals](./.github/readme/2.0/tasks.png)
 
-![Project map showing the views that use events.ts and the two modules it imports](./.github/readme/2.0/map.png)
+### Agent team
 
-After you approve the local folder, the map refreshes every eight seconds while open. It scans up to 1,200 source files and shows the links it can resolve.
+![Model selection for architecture, code review and testing](./.github/readme/2.0/team.png)
 
-### Continue work across models
+### Project map
 
-| Tool | What you can do |
-| --- | --- |
-| **Accounts** | Compare reported quotas and switch to another account that supports the selected model. |
-| **Project memory** | Save decisions and test commands locally. When enabled, GpCode sends these notes with new prompts to the selected model. Keep secrets out of the notes. |
-| **Transfer chat** | Review and edit up to 8,000 characters from the last 12 user and assistant messages before starting a new thread. The original thread stays available. |
-| **Fix error** | Review a captured error or paste your own, remove sensitive details and start a fix in a new thread. |
-| **Undo** | Restore a file checkpoint when the provider supports it. Restoring can overwrite manual edits made after the checkpoint. |
+![Files that import events.ts and the modules it depends on](./.github/readme/2.0/map.png)
 
-## Workspace tools
-
-- **Agents and plugins** — Connect Codex or Claude Code, choose a model and adjust reasoning effort where supported. Browse provider catalogs under **Plugins** and manage MCP servers.
-- **Files, terminal and Git** — Open files, run tests and review diffs alongside a conversation.
-- **Device preview** — Test an iPhone app on Apple Silicon with Xcode and an iOS runtime, or select an Android virtual device on Windows with the Android SDK.
+</details>
 
 ## Install
 
@@ -103,7 +99,7 @@ GpCode is free and open source. You use your own provider accounts. Each provide
 
 ## Documentation
 
-- [GpCode 2.0 · Görev merkezi ve proje araçları](./docs/desktop-update.md)
+- [Görev merkezi ve proje araçları](./docs/desktop-update.md)
 - [Türkçe kullanım kılavuzu](./docs/README.md)
 - [Build, sign and publish for macOS](./platforms/macos/README.md)
 - [Repository layout, Windows builds and testing](./docs/development.md)

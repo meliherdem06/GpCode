@@ -4,11 +4,17 @@
 
 **Türkçe arayüz** — Windows x64 ve Apple Silicon’da **Settings → General → Language → Türkçe** seçin. İngilizceye dönmek için **Ayarlar → Genel → Dil → English** yolunu kullanın. Bazı gelişmiş ayarlar ve sağlayıcı mesajları İngilizce kalabilir. Dil listesinde Türkçe görünmüyorsa uygulamayı güncelleyin. Intel Mac’te Atölye zaten Türkçedir.
 
-## GpCode 2.0 · Apple Silicon ve Windows x64
+## GpCode ile çalışma
+
+GpCode, macOS ve Windows için açık kaynaklı bir geliştirme ortamıdır. Bir proje klasörü açın, Codex veya Claude Code’dan bir değişiklik isteyin. Sohbetin yanında dosyaları ve Git farklarını inceleyebilir, terminalde testleri çalıştırabilirsiniz.
+
+![GpCode çalışma alanında proje sohbetleri, kodlama ajanı ve Git farkları](../.github/readme/workspace.png)
+
+*GpCode’un kenar çubuğu ve stilleriyle hazırlanmış temsili önizleme. Sohbet ve kod değişiklikleri örnektir.*
+
+### Proje araçları
 
 Bir proje açıp sol panelden **Görev merkezi**’ni seçin. Sohbetleri başlığa veya duruma göre arayabilir, çalışan görevleri durdurabilir ve onay bekleyen sohbetleri açabilirsiniz.
-
-![Örnek takvim projesinin İngilizce arayüzünde altı sohbet, çalışan iki görev ve bir onay isteği](../.github/readme/2.0/tasks.png)
 
 - **Karşılaştır** ile aynı soruyu iki modele veya hesaba gönderin. **Ajan ekibi** ile mimar, kod inceleme ve test uzmanı rollerine model seçin. Karşılaştırma iki, ekip üç istek kullanır. Bulguları birleştirmek için bir ek istek gerekir.
 - **Hesaplar** üzerinden kalan limitleri karşılaştırın. **Sohbet taşı** ile son 12 mesajdan en fazla 8.000 karakteri gözden geçirip başka bir modelle devam edin.
@@ -16,7 +22,7 @@ Bir proje açıp sol panelden **Görev merkezi**’ni seçin. Sohbetleri başlı
 - **Proje haritası** üzerinden bir dosyanın bağımlılıklarını ve o dosyayı kullanan kaynakları inceleyin.
 - **Hata düzelt** ile hata çıktısını düzenleyip yeni bir sohbet başlatın. **Geri al** için sağlayıcı desteği ve hazır bir kontrol noktası gerekir. Geri yükleme, sonraki elle düzenlemelerin üzerine yazabilir.
 
-[Proje araçları ve kullanım sınırları](./desktop-update.md) · [Ajan ekibi ekranı](../.github/readme/2.0/team.png) · [Proje haritası ekranı](../.github/readme/2.0/map.png)
+[Görev merkezi ekranı](../.github/readme/2.0/tasks.png) · [Proje araçları ve kullanım sınırları](./desktop-update.md) · [Ajan ekibi ekranı](../.github/readme/2.0/team.png) · [Proje haritası ekranı](../.github/readme/2.0/map.png)
 
 ### Kurulum ve cihazlar
 
