@@ -23,7 +23,12 @@ panel.center()
 panel.makeKeyAndOrderFront(nil)
 app.activate(ignoringOtherApps: true)
 panel.makeFirstResponder(field)
-DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+    app.activate(ignoringOtherApps: true)
+    panel.makeKeyAndOrderFront(nil)
+    panel.makeFirstResponder(field)
+}
+DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
     let bounds = panel.frame
     func location(_ view: NSView) -> [CGFloat] {
         let p = panel.convertPoint(toScreen: view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil))

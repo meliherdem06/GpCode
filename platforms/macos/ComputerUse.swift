@@ -28,20 +28,29 @@ private struct Window {
     }
 
     init(_ id: CGWindowID) throws {
-        guard let entries = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
-              let info = entries.first,
-              info[kCGWindowNumber as String] as? CGWindowID == id,
-              info[kCGWindowIsOnscreen as String] as? Bool == true,
-              let pid = info[kCGWindowOwnerPID as String] as? pid_t,
-              let app = NSRunningApplication(processIdentifier: pid),
-              let started = app.launchDate,
-              let dictionary = info[kCGWindowBounds as String] as? [String: Any],
-              let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
-              bounds.width > 0, bounds.height > 0 else {
+        // The on-screen list excludes hidden/minimized windows even when
+        // kCGWindowIsOnscreen is absent from an individual window description.
+        guard let entries = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
+              let info = entries.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == id }) else {
             throw Failure("Seçilen pencere görünmüyor. Pencereyi aç veya yeniden seç.")
         }
+        guard let pid = (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0 else {
+            throw Failure("Pencere sahibi belirlenemedi.")
+        }
+        guard let dictionary = info[kCGWindowBounds as String] as? [String: Any],
+              let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
+              bounds.width > 0, bounds.height > 0 else {
+            throw Failure("Pencere boyutları okunamadı.")
+        }
+        // NSRunningApplication.launchDate can be nil for an unbundled app.
+        // Bind approval to the kernel's process start time even if a PID is reused.
+        var process = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &process, size) == size else {
+            throw Failure("Pencere sahibinin başlangıç zamanı doğrulanamadı.")
+        }
         self.pid = pid
-        self.owner = "\(pid):\(started.timeIntervalSince1970)"
+        self.owner = "\(pid):\(process.pbi_start_tvsec):\(process.pbi_start_tvusec)"
         self.bounds = bounds
     }
 }

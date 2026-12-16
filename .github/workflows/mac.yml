@@ -17,6 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Exercise shared-window input before packaging
+        run: |
+          mkdir -p "$RUNNER_TEMP/Helpers" "$RUNNER_TEMP/Resources"
+          xcrun swiftc -parse-as-library -target arm64-apple-macosx14.0 platforms/macos/ComputerUse.swift -o "$RUNNER_TEMP/Helpers/GpComputerUse"
+          node -e 'require("./platforms/macos/check-window.cjs")(process.env.RUNNER_TEMP+"/Resources", process.env.RUNNER_TEMP).catch(e => {console.error(e);process.exitCode=1})'
       - name: Initialize CoreSimulator while packaging
         run: |
           xcodebuild -version
