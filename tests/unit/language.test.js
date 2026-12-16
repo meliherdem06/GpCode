@@ -48,7 +48,7 @@ test("Turkish confirmations retain titles and provider diagnostics retain litera
   );
   assert.equal(providerMessage(diagnostic, "de"), diagnostic);
   assert.equal(providerMessage("Unknown", "tr"), "Unknown");
-  assert.doesNotMatch(JSON.stringify(translations), /GP\d{2}|⁇|<unk>/);
+  assert.doesNotMatch(JSON.stringify(translations), /GP\d{2}|⁇|<unk>|\bT3\b|GpCode (?:Kodu|Code)\b/);
 });
 
 test("Turkish Edit and View menus keep native shortcuts", () => {
