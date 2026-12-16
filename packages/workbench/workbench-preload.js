@@ -1,6 +1,11 @@
 const { contextBridge, ipcRenderer } = require("electron");
 if (process.isMainFrame)
   contextBridge.exposeInMainWorld("gpWorkspace", {
+    getPreferredSystemLanguages: () => {
+      const prefix = "--gp-languages=";
+      const arg = process.argv.find(value => value.startsWith(prefix));
+      return arg ? JSON.parse(decodeURIComponent(arg.slice(prefix.length))) : [];
+    },
     captureArea: () => ipcRenderer.invoke("gp:capture-area"),
     openExternal: (url) => ipcRenderer.invoke("gp:open-external", url),
     checkForUpdates: () => ipcRenderer.invoke("gp:check-for-updates"),

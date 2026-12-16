@@ -62,6 +62,14 @@ if (process.platform === "darwin") {
       );
       compile(arch, path.join(contents, "Helpers/GpDictate"));
       if (arch === "arm64") {
+        const headers = path.resolve(path.dirname(process.execPath), "../include/node");
+        fs.accessSync(path.join(headers, "node_api.h"));
+        execFileSync("xcrun", [
+          "clang", "-bundle", "-undefined", "dynamic_lookup", "-arch", "arm64",
+          "-mmacosx-version-min=14.0", "-I", headers, "-framework", "CoreGraphics",
+          path.join(__dirname, "ScreenAccess.c"),
+          "-o", path.join(contents, "Helpers/GpScreenAccess.node"),
+        ], { stdio: "inherit" });
         execFileSync(
           "xcrun",
           [

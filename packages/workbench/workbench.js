@@ -343,6 +343,8 @@ async function launch(opts) {
     desktopCapturer,
     systemPreferences,
   } = require("electron");
+  const languages = app.getPreferredSystemLanguages().map(tag => tag.replaceAll("_", "-"));
+  if (!languages.length) languages.push(app.getSystemLocale());
   const win = new BrowserWindow({
     title: "GpCode",
     width: 1400,
@@ -354,6 +356,7 @@ async function launch(opts) {
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false,
+      additionalArguments: ["--gp-languages=" + encodeURIComponent(JSON.stringify(languages))],
       partition: "persist:gp-workbench",
       preload: path.join(__dirname, "workbench-preload.js"),
     },
@@ -373,7 +376,8 @@ async function launch(opts) {
   let computer,
     selectingWindow = false;
   const access = require("./window-access").windowAccess({
-    mac: process.platform === "darwin", systemPreferences, desktopCapturer, dialog, shell, win,
+    mac: process.platform === "darwin", systemPreferences, desktopCapturer, shell,
+    requestScreen: () => require(path.join(path.dirname(helper), "GpScreenAccess.node"))(),
   });
   win.on("focus", () => {
     if (!computer) return;
@@ -384,6 +388,7 @@ async function launch(opts) {
     if (selectingWindow || win.isDestroyed()) return;
     selectingWindow = true;
     try {
+      if (!access.allowed()) return showPermissions();
       const sources = await access.sources();
       if (!sources || win.isDestroyed()) return;
       const choices = [];
@@ -423,7 +428,13 @@ async function launch(opts) {
       selectingWindow = false;
     }
   };
-  let turkish = app.getLocale().startsWith("tr");
+  let turkish = /^tr(-|$)/i.test(languages[0]);
+  const showPermissions = require("./permission-checklist").createChecklist({
+    BrowserWindow, ipcMain, win, access,
+    onSelect: askForWindow,
+    isTurkish: () => turkish,
+    revoke: () => { if (computer?.sharedWindow) computer.revoke(); },
+  });
   const setMenu = () =>
     Menu.setApplicationMenu(
       Menu.buildFromTemplate([
@@ -441,6 +452,10 @@ async function launch(opts) {
               {
                 label: "Bilgisayar Kullanımı",
                 submenu: [
+                  ...(windows ? [] : [{
+                    label: turkish ? "İzin kontrol listesi…" : "Permission checklist…",
+                    click: showPermissions,
+                  }]),
                   { label: "Pencere paylaş…", click: askForWindow },
                   {
                     label: computer.sharedWindow

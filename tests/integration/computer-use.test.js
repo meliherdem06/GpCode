@@ -143,20 +143,27 @@ test("macOS never lists windows until Screen Recording and Accessibility are gra
           return ["window"];
         },
       },
-      dialog: { showMessageBox: async () => ({ response: 1 }) },
+      requestScreen: () => calls.push("screen"),
       shell: { openExternal: async (url) => calls.push(url.split("?")[1]) },
     },
   );
   assert.equal(await access.sources(), null);
+  assert.deepEqual(calls, []);
+  access.request("screen");
   screen = "denied";
+  access.request("screen");
+  await access.open(true);
+  access.request("accessibility");
+  await access.open(false);
+  assert.deepEqual(access.status(), { screen: false, accessibility: false });
   assert.equal(await access.sources(), null);
   screen = "granted";
   assert.equal(await access.sources(), null);
   trusted = true;
   assert.deepEqual(await access.sources(), ["window"]);
   assert.deepEqual(calls, [
-    1,
-    "Privacy_ScreenCapture",
+    "screen",
+    "screen",
     "Privacy_ScreenCapture",
     "prompt",
     "Privacy_Accessibility",
@@ -205,4 +212,61 @@ test("macOS insertion requires a fresh frame and bounded text", async (t) => {
   const args = await request("İstanbul");
   assert.equal((await call("type", args)).isError, undefined);
   assert.ok((await call("type", args)).isError);
+});
+
+test("only the permission sheet can prompt and both permissions are rechecked before selection", async () => {
+  const { EventEmitter } = require("node:events");
+  const {
+    createChecklist,
+  } = require("../../packages/workbench/permission-checklist");
+  let panel,
+    handler,
+    selected = 0;
+  class Sheet extends EventEmitter {
+    constructor() {
+      super();
+      panel = this;
+      this.webContents = Object.assign(new EventEmitter(), {
+        mainFrame: {},
+        setWindowOpenHandler() {},
+      });
+    }
+    async loadFile() {}
+    close() {
+      this.emit("closed");
+    }
+  }
+  const state = { screen: false, accessibility: false };
+  const requests = [];
+  createChecklist({
+    win: { isDestroyed: () => false },
+    BrowserWindow: Sheet,
+    ipcMain: {
+      handle: (_, fn) => (handler = fn),
+      removeHandler: () => (handler = null),
+    },
+    access: {
+      status: () => state,
+      allowed: () => state.screen && state.accessibility,
+      request: (key) => requests.push(key),
+    },
+    isTurkish: () => true,
+    revoke() {},
+    onSelect: () => selected++,
+  })();
+  const sender = panel.webContents;
+  const invoke = (action) =>
+    handler({ sender, senderFrame: sender.mainFrame }, action);
+  await assert.rejects(handler({ sender, senderFrame: {} }, "screen"));
+  assert.deepEqual(requests, []);
+  await invoke("screen");
+  assert.deepEqual(requests, ["screen"]);
+  state.screen = true;
+  await invoke("select");
+  assert.equal(selected, 0);
+  state.accessibility = true;
+  assert.equal((await invoke("status")).tr, true);
+  await invoke("select");
+  assert.equal(selected, 1);
+  assert.equal(handler, null);
 });
