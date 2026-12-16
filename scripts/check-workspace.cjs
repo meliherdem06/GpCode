@@ -70,7 +70,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     });
 
     const profile = path.join(temp, "browser");
-    async function launch(locale) {
+    async function launch(locale, preferred = []) {
       browser = await chromium.launchPersistentContext(profile, {
         executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
         args: ["--no-sandbox"],
@@ -87,9 +87,12 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
           sameSite: "Strict",
         },
       ]);
-      await browser.addInitScript(() => {
-        window.gpWorkspace = { captureArea: async () => true };
-      });
+      await browser.addInitScript((languages) => {
+        window.gpWorkspace = {
+          captureArea: async () => true,
+          getPreferredSystemLanguages: () => languages,
+        };
+      }, preferred);
       const page = browser.pages()[0];
       page.setDefaultTimeout(45000);
       page.on("pageerror", (error) => console.error(error.message));
@@ -127,17 +130,43 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
       await page.getByRole("checkbox", { name: /Enable shortcut/ }).isChecked(),
     );
     console.log("Browser and snapshot settings survived restart");
+    await browser.close();
+    page = await launch("en-US", ["tr-TR", "en-US"]);
+    await page.goto(engine.origin + "/settings/general");
+    await page.locator('[aria-label="Dil"]').first().click();
+    await page.getByRole("option", { name: "English", exact: true }).click();
+    await page.locator('[aria-label="Language"]').first().waitFor();
+    await browser.close();
+    page = await launch("en-US", ["tr-TR", "en-US"]);
     await page.goto(engine.origin + "/settings/general");
     await page.locator('[aria-label="Language"]').first().click();
-    await page.getByRole("option", { name: "Türkçe", exact: true }).click();
+    await page
+      .getByRole("option", { name: "System default", exact: true })
+      .click();
     await page.locator('[aria-label="Dil"]').first().waitFor();
     await page.goto(engine.origin + "/");
+    const nav = page.locator(".gp-navigation");
+    await nav.getByText("Yeni sohbet", { exact: true }).waitFor();
+    await nav.locator(".gp-brand").click();
+    await nav.getByText("Proje ekle", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await nav.locator(".gp-search-toggle").click();
+    await nav.locator("input:focus").waitFor();
+    await page.keyboard.press("Escape");
+    await nav.getByText("Daha fazla", { exact: true }).click();
+    await nav.locator('a[href="/usage"]').waitFor();
+    await page.keyboard.press("Escape");
+    console.log(
+      "System language, explicit override, restart and sidebar passed",
+    );
     const usage = page.locator(
       '[data-sidebar=footer] button[aria-label="Kullanım"]',
     );
     await usage.click();
     const popup = page.locator(".gp-limits:popover-open");
     await popup.waitFor();
+    const bounds = await popup.boundingBox();
+    assert.ok(bounds.width <= 280 && bounds.height <= 270);
     await popup.locator("button.gp-limit-link").waitFor();
     await page.waitForFunction(
       () => document.querySelector(".gp-limits")?.innerText.length > 55,

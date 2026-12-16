@@ -80,6 +80,7 @@ function patchClient(client) {
   fs.copyFileSync(path.join(__dirname, "limit-popover.mjs"), path.join(assets, "gp-limits.js"));
   fs.copyFileSync(path.join(__dirname, "desktop.css"), path.join(assets, "gp-desktop.css"));
   fs.copyFileSync(path.join(__dirname, "i18n/messages.mjs"), path.join(assets, "gp-messages.js"));
+  fs.copyFileSync(path.join(__dirname, "sidebar.mjs"), path.join(assets, "gp-sidebar.js"));
   addLicenseNotices(client);
   let frames = false,
     hooked = false,
@@ -107,6 +108,14 @@ function patchClient(client) {
       .replaceAll("https://t3.codes/download", links.releases)
       .replaceAll("https://t3.codes/mobile", links.site + "mobile/")
       .replaceAll("https://github.com/pingdotgg/t3code/issues/new", links.issues + "/new");
+    if (file.startsWith("assets/diffRendering-") && file.endsWith(".js")) {
+      const fallback = "language:L.pipe(W(M(`en`)))";
+      if (!src.includes(fallback)) throw Error("Language default changed");
+      src = src.replace(fallback, "language:L.pipe(W(M(`system`)))");
+      const preferred = "window.desktopBridge?.getPreferredSystemLanguages()";
+      if (!src.includes(preferred)) throw Error("System language resolver changed");
+      src = src.replace(preferred, "window.gpWorkspace?.getPreferredSystemLanguages?.()??" + preferred);
+    }
     if (file.startsWith("assets/diffRendering-") ||
         file.startsWith("assets/AddProviderInstanceDialog-")) {
       src = patchExternalLinks(src, file.startsWith("assets/diffRendering-"));
@@ -155,6 +164,13 @@ function patchClient(client) {
       src += "\nexport {xe as Limits, _r as preferences, vr as savePreferences};";
     }
     if (file.startsWith("assets/main-")) {
+      const header = "(0,Q.jsx)(lj,{hasProjects:c.length>0,projectScope:qo";
+      const chrome = "children:[Ko,(0,Q.jsx)(L_,{ref:st";
+      if (src.split(header).length !== 2 || src.split(chrome).length !== 2 ||
+          !src.includes("onOpenAddProject:Et}")) throw Error("Desktop sidebar bindings changed");
+      src = 'import {SidebarHeader as GpSidebarHeader} from "./gp-sidebar.js";\n' + src
+        .replace(header, "(0,Q.jsx)(GpSidebarHeader,{NativeSearch:lj,addProject:Et,projectCount:c.length,hasProjects:c.length>0,projectScope:qo")
+        .replace(chrome, 'children:[(0,Q.jsx)("div",{className:"gp-original-chrome",children:Ko}),(0,Q.jsx)(L_,{ref:st');
       // Translate only the untouched title of a blank conversation, without
       // writing translations into the shared history.
       src = 'import {blankTitle as gpBlankTitle} from "./gp-messages.js";\n' + src

@@ -36,11 +36,12 @@ export function LimitPopover({ Item, icon, label, navigate }) {
     const box = ref.current;
     if (box.matches(":popover-open")) return box.hidePopover();
     const pos = event.currentTarget.getBoundingClientRect();
-    box.style.left = Math.max(8, Math.min(innerWidth - 390, pos.left)) + "px";
+
     box.style.bottom = innerHeight - pos.top + 8 + "px";
     setNow(Date.now());
     box.showPopover({ source: event.currentTarget });
-    box.querySelector("button").focus();
+    box.style.left = Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, pos.left)) + "px";
+    box.querySelector(".gp-limit-link").focus({preventScroll:true});
   }
   return [
     h(Item, { key: "button", icon, label, onClick: toggle }),
@@ -56,7 +57,7 @@ export function LimitPopover({ Item, icon, label, navigate }) {
         onToggle: (e) => setOpened(e.currentTarget.matches(":popover-open")),
       },
       h("strong", null, title),
-      opened &&
+      h("div", {className:"gp-limit-content"}, opened &&
         (usage
           ? h(usage.Limits, {
               selectedEnvironmentIds: null,
@@ -71,7 +72,7 @@ export function LimitPopover({ Item, icon, label, navigate }) {
                   ? "Limitler yüklenemedi."
                   : "Could not load limits."
                 : "…",
-            )),
+            ))),
       h(
         "button",
         {
