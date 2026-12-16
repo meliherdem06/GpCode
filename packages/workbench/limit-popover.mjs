@@ -1,6 +1,11 @@
 import { i as toModule } from "./rolldown-runtime-9C0vUP4u.js";
 import { Rz as loadReact } from "./diffRendering-C4CKImKg.js";
-const { createElement: h, useEffect, useRef, useState } = toModule(loadReact(), 1);
+const {
+  createElement: h,
+  useEffect,
+  useRef,
+  useState,
+} = toModule(loadReact(), 1);
 
 // Load the existing limits view on demand under the same provider registry.
 export function LimitPopover({ Item, icon, label, navigate }) {
@@ -14,11 +19,18 @@ export function LimitPopover({ Item, icon, label, navigate }) {
     if (!opened) return;
     let live = true;
     import("./_chat.usage-B5fDng2v.js").then(
-      mod => { if (live) setUsage(mod); },
-      () => { if (live) setUsage(false); },
+      (mod) => {
+        if (live) setUsage(mod);
+      },
+      () => {
+        if (live) setUsage(false);
+      },
     );
     const timer = setInterval(() => setNow(Date.now()), 30000);
-    return () => { live = false; clearInterval(timer); };
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
   }, [opened]);
   function toggle(event) {
     const box = ref.current;
@@ -27,21 +39,55 @@ export function LimitPopover({ Item, icon, label, navigate }) {
     box.style.left = Math.max(8, Math.min(innerWidth - 390, pos.left)) + "px";
     box.style.bottom = innerHeight - pos.top + 8 + "px";
     setNow(Date.now());
-    box.showPopover({source:event.currentTarget});
+    box.showPopover({ source: event.currentTarget });
     box.querySelector("button").focus();
   }
   return [
-    h(Item, { key:"button", icon, label, onClick:toggle }),
-    h("li", { key:"limits", className:"gp-limits", ref, popover:"auto", role:"dialog",
-      "aria-label":title, onToggle:e => setOpened(e.currentTarget.matches(":popover-open")) },
+    h(Item, { key: "button", icon, label, onClick: toggle }),
+    h(
+      "li",
+      {
+        key: "limits",
+        className: "gp-limits",
+        ref,
+        popover: "auto",
+        role: "dialog",
+        "aria-label": title,
+        onToggle: (e) => setOpened(e.currentTarget.matches(":popover-open")),
+      },
       h("strong", null, title),
-      opened && (usage ? h(usage.Limits, {
-        selectedEnvironmentIds:null, hiddenProviders:new Set(usage.preferences().hiddenProviders), now,
-      }) : h("p", null, usage === false ? (tr ? "Limitler yüklenemedi." : "Could not load limits.") : "…")),
-      h("button", {className:"gp-limit-link", onClick:() => {
-        ref.current.hidePopover();
-        if (usage) usage.savePreferences({...usage.preferences(),metric:"limits"});
-        navigate();
-      }}, tr ? "Tüm limitleri görüntüle →" : "View all limits →")),
+      opened &&
+        (usage
+          ? h(usage.Limits, {
+              selectedEnvironmentIds: null,
+              hiddenProviders: new Set(usage.preferences().hiddenProviders),
+              now,
+            })
+          : h(
+              "p",
+              null,
+              usage === false
+                ? tr
+                  ? "Limitler yüklenemedi."
+                  : "Could not load limits."
+                : "…",
+            )),
+      h(
+        "button",
+        {
+          className: "gp-limit-link",
+          onClick: () => {
+            ref.current.hidePopover();
+            if (usage)
+              usage.savePreferences({
+                ...usage.preferences(),
+                metric: "limits",
+              });
+            navigate();
+          },
+        },
+        tr ? "Tüm limitleri görüntüle →" : "View all limits →",
+      ),
+    ),
   ];
 }

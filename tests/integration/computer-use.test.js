@@ -125,20 +125,28 @@ test("revoking access cancels an in-flight capture and drops its result", async 
 
 test("macOS never lists windows until Screen Recording and Accessibility are granted", async () => {
   const calls = [];
-  let screen = "not-determined", trusted = false;
-  const access = require("../../packages/workbench/window-access").windowAccess({
-    mac: true,
-    systemPreferences: {
-      getMediaAccessStatus: () => screen,
-      isTrustedAccessibilityClient(prompt) { if (prompt) calls.push("prompt"); return trusted; },
+  let screen = "not-determined",
+    trusted = false;
+  const access = require("../../packages/workbench/window-access").windowAccess(
+    {
+      mac: true,
+      systemPreferences: {
+        getMediaAccessStatus: () => screen,
+        isTrustedAccessibilityClient(prompt) {
+          if (prompt) calls.push("prompt");
+          return trusted;
+        },
+      },
+      desktopCapturer: {
+        getSources: async ({ thumbnailSize }) => {
+          calls.push(thumbnailSize.width);
+          return ["window"];
+        },
+      },
+      dialog: { showMessageBox: async () => ({ response: 1 }) },
+      shell: { openExternal: async (url) => calls.push(url.split("?")[1]) },
     },
-    desktopCapturer: { getSources: async ({thumbnailSize}) => {
-      calls.push(thumbnailSize.width);
-      return ["window"];
-    }},
-    dialog: { showMessageBox: async () => ({response:1}) },
-    shell: { openExternal: async url => calls.push(url.split("?")[1]) },
-  });
+  );
   assert.equal(await access.sources(), null);
   screen = "denied";
   assert.equal(await access.sources(), null);
@@ -146,24 +154,55 @@ test("macOS never lists windows until Screen Recording and Accessibility are gra
   assert.equal(await access.sources(), null);
   trusted = true;
   assert.deepEqual(await access.sources(), ["window"]);
-  assert.deepEqual(calls,[1,"Privacy_ScreenCapture","Privacy_ScreenCapture","prompt","Privacy_Accessibility",0]);
+  assert.deepEqual(calls, [
+    1,
+    "Privacy_ScreenCapture",
+    "Privacy_ScreenCapture",
+    "prompt",
+    "Privacy_Accessibility",
+    0,
+  ]);
   trusted = false;
   assert.equal(access.allowed(), false);
 });
 
-test("macOS insertion requires a fresh frame and bounded text", async t => {
-  const broker = computerUse("/Helpers/GpComputerUse", async ({action}) =>
-    action === "inspect" ? {pid: -1, owner:"owner"} : {width:5,height:6,image:"abc",geometry:[0,0,5,6]});
-  const {url,headers} = await broker.start();
-  t.after(()=>broker.stop());
-  await broker.share(23,"Notes");
-  const call = async (name,args) => (await (await fetch(url,{
-    method:"POST",headers:{authorization:headers[0].value,"content-type":"application/json"},
-    body:JSON.stringify({id:1,jsonrpc:"2.0",method:"tools/call",params:{name,arguments:args}})
-  })).json()).result;
-  const request = async text => ({frame:(await call("screenshot",{})).content[0].text.split(",")[0].slice(6),x:1,y:1,text});
-  assert.ok((await call("type",await request("x".repeat(4001)))).isError);
+test("macOS insertion requires a fresh frame and bounded text", async (t) => {
+  const broker = computerUse("/Helpers/GpComputerUse", async ({ action }) =>
+    action === "inspect"
+      ? { pid: -1, owner: "owner" }
+      : { width: 5, height: 6, image: "abc", geometry: [0, 0, 5, 6] },
+  );
+  const { url, headers } = await broker.start();
+  t.after(() => broker.stop());
+  await broker.share(23, "Notes");
+  const call = async (name, args) =>
+    (
+      await (
+        await fetch(url, {
+          method: "POST",
+          headers: {
+            authorization: headers[0].value,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            id: 1,
+            jsonrpc: "2.0",
+            method: "tools/call",
+            params: { name, arguments: args },
+          }),
+        })
+      ).json()
+    ).result;
+  const request = async (text) => ({
+    frame: (await call("screenshot", {})).content[0].text
+      .split(",")[0]
+      .slice(6),
+    x: 1,
+    y: 1,
+    text,
+  });
+  assert.ok((await call("type", await request("x".repeat(4001)))).isError);
   const args = await request("İstanbul");
-  assert.equal((await call("type",args)).isError,undefined);
-  assert.ok((await call("type",args)).isError);
+  assert.equal((await call("type", args)).isError, undefined);
+  assert.ok((await call("type", args)).isError);
 });
