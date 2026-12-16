@@ -77,6 +77,8 @@ function patchClient(client) {
     path.join(assets, "gpcode-about.css"),
   );
   fs.copyFileSync(path.join(__dirname, "snapshot.mjs"), path.join(assets, "gp-snapshot.js"));
+  fs.copyFileSync(path.join(__dirname, "limit-popover.mjs"), path.join(assets, "gp-limits.js"));
+  fs.copyFileSync(path.join(__dirname, "desktop.css"), path.join(assets, "gp-desktop.css"));
   addLicenseNotices(client);
   let frames = false,
     hooked = false,
@@ -145,7 +147,18 @@ function patchClient(client) {
       src = fs.readFileSync(path.join(__dirname, "about-panel.mjs"), "utf8");
       about = true;
     }
+    if (file.startsWith("assets/_chat.usage-")) {
+      if (!src.includes("jsx)(xe,{selectedEnvironmentIds:P,hiddenProviders:L,now:T}") ||
+          !src.includes("function _r(){try{return ce(mr,hr)") || !src.includes("function vr(e){try{o(mr,e,hr)"))
+        throw Error("Usage page bindings changed");
+      src += "\nexport {xe as Limits, _r as preferences, vr as savePreferences};";
+    }
     if (file.startsWith("assets/main-")) {
+      const button = '(0,Q.jsx)(aj,{icon:(0,Q.jsx)(Vv,{}),label:r({$_hash:`883cb1fd1467ce6f`,$_tree:`Usage`}),onClick:b})';
+      if (src.split(button).length !== 2) throw Error("Sidebar usage button changed");
+      src = 'import {LimitPopover} from "./gp-limits.js";\n' + src.replace(button,
+        button.replace("aj,{icon:", "LimitPopover,{Item:aj,icon:").replace("onClick:b", "navigate:b"));
+
       // Keep the settings search labels aligned with the new panel.
       src = src.replace('"/settings/about":J(`About`)', '"/settings/about":J(`Hakkında`)');
       for (const [id, oldTitle, title] of [
@@ -177,8 +190,9 @@ function patchClient(client) {
     if (file === "index.html")
       src = src.replace(
         "<head>",
-        `<head><link rel="stylesheet" href="/assets/gpcode-about.css"><script>
+        `<head><link rel="stylesheet" href="/assets/gp-desktop.css"><link rel="stylesheet" href="/assets/gpcode-about.css"><script>
  try{const k="t3code:client-settings:v1",s=JSON.parse(localStorage.getItem(k)||"{}");
+ if(s.boringSidebarEnabled===undefined)s.boringSidebarEnabled=true;
  if(s.onboardingCompletedAt===undefined)s.onboardingCompletedAt=new Date().toISOString();
  if(s.browserAutoShowFloatingPreview===undefined)s.browserAutoShowFloatingPreview=false;
  localStorage.setItem(k,JSON.stringify(s))}catch{}

@@ -1,0 +1,62 @@
+.gp-limits {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(380px, 95vw);
+  max-height: min(65vh, 510px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--popover, var(--background));
+  color: var(--foreground);
+  font-size: 13px;
+  box-shadow: 0 12px 40px #0003;
+}
+.gp-limits:popover-open { display: grid; gap: 14px; }
+.gp-limit-link {
+  border-radius: 9px;
+  padding: 9px 12px;
+  color: var(--foreground);
+  background: var(--muted);
+  text-align: start;
+  cursor: pointer;
+}
+.gp-limit-link:hover { background: var(--accent); }
+[data-app-sidebar] [data-project-folder] {
+  color: var(--muted-foreground);
+  font-weight: 550;
+  letter-spacing: .01em;
+}
+[data-app-sidebar] [data-thread-item] [data-sidebar-row] {
+  border-radius: 9px;
+  padding-inline-start: 1rem;
+  font-size: 13px;
+  font-weight: 400;
+}
+[data-app-sidebar] [data-thread-item] [data-sidebar-row]:is(:hover,[aria-current]:not([aria-current=false])) {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  color: var(--foreground);
+}
+[data-app-sidebar] [data-thread-item] [aria-current=page] { font-weight: 550; }
+[data-user-message-bubble] {
+  border-radius: 19px 19px 5px 19px;
+  padding: .75rem 1.05rem;
+  background: color-mix(in srgb, var(--foreground) 7%, var(--background));
+  box-shadow: none;
+}
+[data-message-role=assistant] :is(p,li):not(pre *) {
+  font-family: Charter, "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  font-size: 1.05rem;
+  line-height: 1.68;
+  text-wrap: pretty;
+}
+[data-message-role=assistant] pre { border-radius: 12px; }
+[data-chat-composer-main-surface] {
+  border-radius: 21px;
+  box-shadow: 0 3px 16px #0000000a, 0 0 0 1px var(--border);
+  transition: box-shadow .16s;
+}
+[data-chat-composer-main-surface]:focus-within {
+  box-shadow: 0 4px 20px #0001, 0 0 0 1px color-mix(in srgb, var(--foreground) 27%, transparent);
+}
