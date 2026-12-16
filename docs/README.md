@@ -8,9 +8,7 @@
 
 GpCode, macOS ve Windows için açık kaynaklı bir geliştirme ortamıdır. Bir proje klasörü açın, Codex veya Claude Code’dan bir değişiklik isteyin. Sohbetin yanında dosyaları ve Git farklarını inceleyebilir, terminalde testleri çalıştırabilirsiniz.
 
-![GpCode çalışma alanında proje sohbetleri, kodlama ajanı ve Git farkları](../.github/readme/workspace.png)
-
-*GpCode’un kenar çubuğu ve stilleriyle hazırlanmış temsili önizleme. Sohbet ve kod değişiklikleri örnektir.*
+![macOS’ta GpCode’un Türkçe yeni sohbet ekranı ve proje kenar çubuğu](../.github/readme/gpcode-macos.webp)
 
 ### Proje araçları
 

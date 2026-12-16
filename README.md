@@ -19,9 +19,7 @@
 
 GpCode brings your project files, agent conversations, terminal and Git changes into one window. Open a folder, ask Codex or Claude Code to fix a bug, then review the patch and run your tests alongside the conversation.
 
-![GpCode workspace preview with project chats on the left, a coding conversation in the center and a Git diff on the right](./.github/readme/workspace.png)
-
-*Illustrated workspace preview using GpCode’s sidebar and styles with a sample conversation and diff.*
+![GpCode on macOS showing the new chat screen and project sidebar in Turkish](./.github/readme/gpcode-macos.webp)
 
 ## Working in GpCode
 
