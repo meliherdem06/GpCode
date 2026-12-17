@@ -1,3 +1,4 @@
+import {useTeam,Team} from "./gp-team.js";
 import {i as toModule} from "./rolldown-runtime-9C0vUP4u.js";
 import {Rz as loadReact} from "./diffRendering-C4CKImKg.js";
 import {key,read,save,remember,recent,lastError,catalog,samples,rollBackPoint,createTurn,picker} from "./gp-studio-core.js";
@@ -60,6 +61,7 @@ function Result({item,setup,env,thread,t,onAnswer}){
     h("pre",null,String(answer||thread?.latestRun?.error?.message||thread?.latestRun?.status||t("Başlatılıyor…","Starting…"))));
 }
 export function Studio(props){
+  const team=useTeam(props);
   const [open,setOpen]=useState(false),[tab,setTab]=useState("tasks");
   const dialog=useRef(null);
   useEffect(()=>{
@@ -73,7 +75,7 @@ export function Studio(props){
   if(!open)return null;
   return h("dialog",{ref:dialog,className:"gp-studio",onClose:()=>setOpen(false),onKeyDown:e=>e.stopPropagation(),
     onClick:e=>{if(e.target===dialog.current)dialog.current.close();}},
-    h(Panel,{...props,tab,setTab,close:()=>dialog.current?.close()}));
+    h(Panel,{...props,team,tab,setTab,close:()=>dialog.current?.close()}));
 }
 function Panel(p){
   const {project,thread,entries,tab,setTab,close,env}=p;
@@ -86,7 +88,7 @@ function Panel(p){
   const [batch,setBatch]=useState(()=>read("batch:"+id,[])),[answers,answer]=useState({});
   const [filter,search]=useState("");
   const models=catalog(entries||[]);
-  const [picks,pick]=useState(()=>[0,1,2].map(i=>JSON.stringify(models[i]?.selection)||""));
+  const [picks,pick]=useState(()=>[0,1].map(i=>JSON.stringify(models[i]?.selection)||""));
   const [target,choose]=useState(picks[0]);
   const threads=(setup.threads||[]).filter(r=>r.environmentId===env&&!r.archivedAt&&!r.deletedAt);
   const all=threads.filter(r=>!project||r.projectId===project.id).sort((a,b)=>Date.parse(b.updatedAt)-Date.parse(a.updatedAt));
@@ -112,13 +114,11 @@ function Panel(p){
     const job=await run(resolve(target),text,label,false);
     close();setup.navigate(env,job.id);
   });
-  const roles=tr?["Mimar","Kod inceleme","Test uzmanı"]:["Architect","Reviewer","Test engineer"];
-  const split=tab==="team";
-  const choices=picks.slice(0,split?3:2);
+  const choices=picks.slice(0,2);
   const submit=()=>guard(async()=>{
     const result=await Promise.allSettled(choices.map((value,i)=>{
-      const role=split?roles[i]:t("Karşılaştırma","Comparison")+" "+(i+1);
-      const text=(split?t("Rolün ","Your role is ")+role+". ":"")+t("Yalnızca analiz et. Dosya değiştirme. ","Analyze only. Do not edit files. ")+query;
+      const role=t("Karşılaştırma","Comparison")+" "+(i+1);
+      const text=t("Yalnızca analiz et. Dosya değiştirme. ","Analyze only. Do not edit files. ")+query;
       return run(resolve(value),text,role+" · "+query.slice(0,52));
     }));
     const jobs=result.filter(r=>r.status==="fulfilled").map(r=>r.value);
@@ -127,9 +127,11 @@ function Panel(p){
   });
   function view(){
     switch(tab){
+    case "team":return h(Team,{team:p.team,t,close});
     case "tasks":{
       const visible=all.filter(r=>((r.title||"")+" "+(r.latestRun?.status||"")).toLowerCase().includes(filter.toLowerCase()));
       return box("gp-stack",
+        p.team.job&&button(t("Ajan ekibini aç","View agent team")+" · "+p.team.job.requests+" / "+p.team.job.limits.calls,()=>jump("team")),
         box("gp-metrics",...[ [all.length,t("Sohbet","Threads")],[all.filter(r=>running(r)).length,t("Çalışıyor","Running")],
           [all.filter(r=>pending(r)).length,t("Yanıt bekliyor","Needs input")] ].map(([n,l])=>box("gp-stat",small(l),h("strong",null,n)))),
         h("input",{placeholder:t("Görev ara","Search tasks"),value:filter,onChange:e=>search(e.target.value)}),
@@ -180,12 +182,12 @@ function Panel(p){
         }),!ok||busy,"gp-danger"));
     }
     default:{
-      const ready=choices.every(v=>resolve(v))&&(split||new Set(choices).size===2);
-      return box("gp-stack",small(split?t("Üç ajan aynı projeyi farklı rollerle inceler. Bulguları seçtiğin modele devredebilirsin.","Three roles review the same project. Hand off results to a model of your choice."):t("İki farklı hesap veya model, aynı soruyu ayrı sohbetlerde yanıtlar.","Two models or accounts answer independently.")),
+      const ready=choices.every(v=>resolve(v))&&new Set(choices).size===2;
+      return box("gp-stack",small(t("İki farklı hesap veya model, aynı soruyu ayrı sohbetlerde yanıtlar.","Two models or accounts answer independently.")),
         edit(query,ask,t("Bu projede neyi inceleyelim?","What should we investigate?"),3,5000),
-        box("gp-columns",...choices.map((v,i)=>h("label",{key:i},small(split?roles[i]:"Model "+(i+1)),select(v,x=>pick(picks.map((old,j)=>i===j?x:old)))))),
+        box("gp-columns",...choices.map((v,i)=>h("label",{key:i},small("Model "+(i+1)),select(v,x=>pick(picks.map((old,j)=>i===j?x:old)))))),
         !models.length&&h("a",{href:"/settings/providers"},t("Önce bir sağlayıcı bağla","Connect a provider first")),
-        button((split?t("Ekibi başlat","Run team"):t("Karşılaştır","Compare"))+" · "+choices.length+t(" istek"," requests"),submit,!ready||busy||!query.trim(),"gp-primary"),
+        button((t("Karşılaştır","Compare"))+" · "+choices.length+t(" istek"," requests"),submit,!ready||busy||!query.trim(),"gp-primary"),
         batch.length>0&&box("gp-columns",...batch.map(item=>h(Result,{key:item.id,item,env,thread:get(item.id),setup:{...setup,navigate:(...args)=>{close();setup.navigate(...args);}},t,
           onAnswer:(id,value)=>answer(old=>({...old,[id]:value}))}))),
         batch.length>0&&batch.every(b=>answers[b.id])&&box("gp-row",select(target,choose),button(t("Bulguları birleştir · 1 istek","Synthesize · 1 request"),()=>openRun(

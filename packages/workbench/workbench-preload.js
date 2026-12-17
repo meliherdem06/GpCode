@@ -7,6 +7,7 @@ if (process.isMainFrame)
       return arg ? JSON.parse(decodeURIComponent(arg.slice(prefix.length))) : [];
     },
     plugins: (provider, action, id) => ipcRenderer.invoke("gp:plugins", provider, action, id),
+    teamGit: (action,data)=>ipcRenderer.invoke("gp:team-git",action,data),
     projectMap: folder=>ipcRenderer.invoke("gp:project-map",folder),
     captureArea: () => ipcRenderer.invoke("gp:capture-area"),
     openExternal: (url) => ipcRenderer.invoke("gp:open-external", url),

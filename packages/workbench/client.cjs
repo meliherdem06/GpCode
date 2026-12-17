@@ -88,7 +88,7 @@ function patchClient(client) {
     about = false,
     privacy = false;
   fs.copyFileSync(path.join(__dirname,"plugin-panel.mjs"),path.join(assets,"gp-plugins.js"));
-  for (const [file,output] of [["studio.mjs","gp-studio.js"],["studio-core.mjs","gp-studio-core.js"],["studio.css","gp-studio.css"]])
+  for (const [file,output] of [["team.mjs","gp-team.js"],["team-core.mjs","gp-team-core.js"],["questions.mjs","gp-questions.js"],["studio.mjs","gp-studio.js"],["studio-core.mjs","gp-studio-core.js"],["studio.css","gp-studio.css"]])
     fs.copyFileSync(path.join(__dirname,file),path.join(assets,output));
   let toolsPatched = false;
   let linkPatches = 0;
@@ -272,7 +272,7 @@ function patchClient(client) {
       );
     if(file.startsWith("assets/ThreadTerminalDrawer-")) src=require("./studio-patch.cjs").terminal(src);
     if (file.startsWith("assets/ChatView-")) {
-      src = require("./studio-patch.cjs").chat(require("./quota.cjs").patchQuota(src));
+      src = require("./questions.cjs").questions(require("./studio-patch.cjs").chat(require("./quota.cjs").patchQuota(src)));
       // useRightPanelActions, in the pinned upstream client. Reuse the normal
       // command, only for local Xcode workspaces, once per thread per launch.
       const anchor = "ne=t[30];let re=oi(ne),G;";

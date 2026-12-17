@@ -421,6 +421,26 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const teamGit=require("./team-git").teamGit({
+    base:opts.base,
+    git:windows?path.join(opts.resources,"tools/git/cmd/git.exe"):"git",
+    confirm:async(action,root,files=[])=>{
+      const t=(tr,en)=>turkish?tr:en;
+      const apply=action==="apply";
+      const label=apply?t("Değişiklikleri uygula","Apply changes"):t("Ekibi başlat","Start team");
+      const detail=apply?files.slice(0,40).join("\n"):t(
+        "Ajanlar ayrı Git çalışma klasörlerinde çalışır. Görev, proje notları ve ajan yanıtları seçtiğin modellerle paylaşılır. Klasörler ve görev geçmişi cihazda saklanır.",
+        "Agents use separate Git worktrees. The task, notes and responses are shared with selected models. Worktrees and history stay on this device.");
+      const {response}=await dialog.showMessageBox(win,{type:"warning",message:label+" · "+root,detail,
+        buttons:[t("Vazgeç","Cancel"),label],defaultId:0,cancelId:0});
+      return response===1&&!win.isDestroyed();
+    }
+  });
+  ipcMain.handle("gp:team-git",(event,action,data)=>{
+    if(!trustedFrame(event,web,engine?.origin))throw Error("Forbidden");
+    return teamGit(action,data);
+  });
+  win.once("closed",()=>ipcMain.removeHandler("gp:team-git"));
   const mapProject=require("./project-map").mapService({dialog,win,resources:opts.resources});
   ipcMain.handle("gp:project-map",(event,folder)=>{
     if(!trustedFrame(event,web,engine?.origin)) throw Error("Forbidden");

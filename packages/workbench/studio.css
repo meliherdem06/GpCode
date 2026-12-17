@@ -55,3 +55,22 @@ dialog.gp-studio{
  .gp-studio .gp-columns{flex-direction:column}
  .gp-studio section{padding:14px}
 }
+.gp-question-bar{display:flex;align-items:center;gap:6px;padding:3px 12px}
+.gp-question-heading{flex:1;min-width:0}
+.gp-question-heading>[data-pending-user-input-toggle]{width:100%;padding-inline:5px}
+.gp-question-bar>button,.gp-question-bar>select{cursor:pointer;color:inherit;border:1px solid var(--border);background:transparent;border-radius:8px;font-size:13px;min-height:30px;padding:2px 8px}
+.gp-question-bar>button{display:flex;align-items:center;gap:5px;font-weight:500}
+.gp-question-bar>button span{font-size:21px;line-height:1}
+.gp-question-bar>:is(button,select):hover{background:var(--muted)}
+.gp-question-bar>:disabled{opacity:.5;cursor:default}
+.gp-team .gp-modes,.gp-team .gp-cost{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gp-team .gp-modes small{display:block;margin-top:3px}
+.gp-team .gp-cost label{font-size:12px}
+.gp-team .gp-cost input{margin-top:6px}
+.gp-team .gp-assignment{display:grid;grid-template-columns:112px minmax(0,1fr) 68px;align-items:center;gap:10px}
+.gp-team .gp-assignment small{text-align:right}
+.gp-team summary{cursor:pointer;overflow-wrap:anywhere}
+.gp-team progress{width:100%;accent-color:var(--accent)}
+.gp-team h3,.gp-team p{overflow-wrap:anywhere}
+.gp-team details:not([open])>*:not(summary){display:none}
+@media(max-width:690px){.gp-team .gp-assignment,.gp-team .gp-cost{grid-template-columns:1fr}}
