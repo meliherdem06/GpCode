@@ -124,3 +124,28 @@ test("no changes applied over local edits; reject traversal and dirty projects",
   assert.equal((await request("apply", { id })).error, "changed");
   assert.equal(await fs.readFile(path.join(root, "a.txt"), "utf8"), "local");
 });
+test("parallel reports feed debate and consensus before implementation",async()=>{
+ const {newJob,advance,promptFor,writer}=await core;
+ let j=newJob({mode:6,task:"build",parallel:true,debate:true});
+ for(const report of ["proposal","risks","objections","decision"]){
+   assert.equal(writer(j.queue[0]),false);
+   j=advance(j,"PASS "+report);
+   assert.match(promptFor(j),new RegExp(report));
+ }
+ assert.equal(j.queue[2].pair,true);
+});
+test("parallel writers combine disjoint edits and stop on overlap",async t=>{
+ const {root,start}=await repo(t),call=start(),{id}=await call("create",{folder:root});
+ const tasks=[];
+ for(const name of ["a.txt","b.txt","a.txt"]){
+   const data={id,step:randomUUID(),write:true,parallel:true};
+   const {tree}=await call("prepare",data);
+   await fs.writeFile(path.join(tree,name),data.step);
+   tasks.push(data);
+ }
+ for(const data of tasks.slice(0,2))assert.ok((await call("finish",data)).tip);
+ assert.equal((await call("finish",tasks[2])).error,"overlap");
+ assert.ok((await call("apply",{id})).applied);
+ assert.equal(await fs.readFile(path.join(root,"a.txt"),"utf8"),tasks[0].step);
+ assert.equal(await fs.readFile(path.join(root,"b.txt"),"utf8"),tasks[1].step);
+});

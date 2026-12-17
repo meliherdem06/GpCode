@@ -43,7 +43,7 @@ function initial(mode = 3) {
     mode,
     task: "",
     selections: {},
-    limits: { calls: mode + 4, budget: 0, price: 0 },
+    limits: { calls: mode + 8, budget: 0, price: 0 },
   };
 }
 export function useTeam(p) {
@@ -137,58 +137,131 @@ export function useTeam(p) {
       ? models.find((m) => token(m) === pick)
       : recommend(models, entries, role, options.mode);
   }
+  function available(j, role) {
+    const m = chosen(j, role);
+    if (!m) return;
+    const entry = (x) =>
+      entries.find((e) => e.instanceId === x.selection.instanceId);
+    const source = entry(m);
+    const left = (x) => remaining(entry(x), x.selection.model);
+    const usable = (x) =>
+      left(x) > 0 &&
+      (!j.exhausted?.[x.selection.instanceId] ||
+        Date.parse(entry(x).snapshot.usageLimits.checkedAt) >
+          j.exhausted[x.selection.instanceId]);
+    if (
+      usable(m) ||
+      (!j.exhausted?.[m.selection.instanceId] &&
+        left(m) !== 0 &&
+        j.reason !== "quota")
+    )
+      return m;
+    if (j.auto && source?.continuationGroupKey)
+      return models.find(
+        (x) =>
+          x.selection.model === m.selection.model &&
+          entry(x)?.continuationGroupKey === source.continuationGroupKey &&
+          usable(x),
+      );
+  }
+  useEffect(() => {
+    if (
+      job?.status !== "paused" ||
+      !job.auto ||
+      job.reason !== "quota" ||
+      busy ||
+      saveError
+    )
+      return;
+    const retry = () => {
+      if (
+        current.current === job &&
+        !working.current &&
+        available(job, job.queue[0].role)
+      )
+        act(() => commit({ ...job, status: "running", reason: "" }));
+    };
+    const timer = setInterval(retry, 15000);
+    retry();
+    return () => clearInterval(timer);
+  }, [job, entries, busy, saveError]);
   async function launch() {
     const j = current.current;
     if (j?.status !== "running" || j.active) return;
-    const step = j.queue[0],
-      role = step.role,
-      model = chosen(j, role);
-    if (!model) return pause("model");
-    const provider = entries.find(
-      (e) => e.instanceId === model.selection.instanceId,
-    );
-    if (remaining(provider, model.selection.model) === 0) return pause("quota");
-    const reason = limitReason(j, j.limits.price);
-    if (reason) return pause(reason);
-    const stepId = crypto.randomUUID();
-    const { tree } = await git("prepare", {
-      id: j.id,
-      step: stepId,
-      write: writer(step),
-    });
-    if (!mounted.current || current.current !== j) return;
-    if (!tree) throw Error("tree");
-    const threadId = setup.newId();
-    const label =
-      roles[role][document.documentElement.lang.startsWith("tr") ? 0 : 1];
-    const input = createTurn({
-      id: threadId,
-      project: project.id,
-      branch: null,
-      tree,
-      selection: model.selection,
-      prompt: remember(id, promptFor(j)),
-      title: label + " · " + j.task.slice(0, 65),
-      plan: !writer(step) && role !== "tester",
-      messageId: setup.messageId(),
-    });
-    // Persist the thread id before dispatch so restarting cannot replay a paid call.
-    commit({
-      ...j,
-      requests: j.requests + 1,
-      spent: j.spent + j.limits.price,
-      active: { id: threadId, step: stepId, role, tree, model: model.name },
-    });
-    const result = await p.start({ environmentId: env, input });
-    if (result._tag === "Failure") {
-      commit({
-        ...current.current,
-        active: null,
-        status: "paused",
-        reason: "failed",
+    if (j.peer && j.queue[0].slot === j.peer.slot)
+      return commit({ ...j, active: j.peer, peer: null });
+    let next = { ...j };
+    const calls = [];
+    for (const step of j.queue.slice(0, j.queue[0].pair && !j.peer ? 2 : 1)) {
+      const role = step.role,
+        model = available(j, role);
+      const reason =
+        limitReason(next, j.limits.price) ||
+        (!model ? (chosen(j, role) ? "quota" : "model") : "");
+      if (reason) {
+        if (calls.length) break;
+        return pause(reason);
+      }
+      const stepId = crypto.randomUUID(),
+        peer = !!calls.length;
+      const { tree } = await git("prepare", {
+        id: j.id,
+        step: stepId,
+        write: writer(step),
+        parallel: peer,
       });
-      notify(setup.error(result));
+      if (!mounted.current || current.current !== j) return;
+      if (!tree) throw Error("tree");
+      const threadId = setup.newId();
+      const input = createTurn({
+        id: threadId,
+        project: project.id,
+        branch: null,
+        tree,
+        selection: model.selection,
+        prompt: remember(id, promptFor({ ...j, queue: [step] })),
+        title:
+          roles[role][document.documentElement.lang.startsWith("tr") ? 0 : 1] +
+          " · " +
+          j.task.slice(0, 65),
+        plan: !writer(step) && (role !== "tester" || !!step.consult),
+        messageId: setup.messageId(),
+      });
+      const field = peer ? "peer" : "active";
+      next[field] = {
+        id: threadId,
+        step: stepId,
+        role,
+        tree,
+        model: model.name,
+        account: model.selection.instanceId,
+        slot: step.slot,
+      };
+      next.requests++;
+      next.spent += j.limits.price;
+      calls.push({ field, input });
     }
+    commit(next);
+    const results = await Promise.allSettled(
+      calls.map(({ input }) => p.start({ environmentId: env, input })),
+    );
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled" && r.value._tag === "Failure") {
+        const error = setup.error(r.value);
+        const account = next[calls[i].field].account;
+        const quota = !i && /quota|usage.limit|rate.limit/i.test(error);
+        commit({
+          ...current.current,
+          [calls[i].field]: null,
+          status: "paused",
+          reason: quota ? "quota" : "failed",
+          ...(quota
+            ? { exhausted: { ...next.exhausted, [account]: Date.now() } }
+            : {}),
+        });
+        notify(error);
+      } else if (r.status === "rejected") pause("failed");
+    });
   }
   useEffect(() => {
     if (
@@ -204,11 +277,23 @@ export function useTeam(p) {
       return;
     }
     if (failures.includes(status)) {
+      const quota =
+        status === "failed" &&
+        /quota|usage.limit|rate.limit/i.test(
+          JSON.stringify([
+            run?.error,
+            shell?.latestRun?.error,
+            shell?.runtime?.lastError,
+          ]),
+        );
       act(() =>
         commit({
           ...job,
           status: "paused",
-          reason: "failed",
+          reason: quota ? "quota" : "failed",
+          exhausted: quota
+            ? { ...job.exhausted, [active.account]: Date.now() }
+            : job.exhausted,
           active: null,
           history: [...job.history, { ...active, kind: status, text: "" }],
         }),
@@ -242,9 +327,40 @@ export function useTeam(p) {
     )
       return;
     act(async () => {
-      await git("finish", { id: job.id, step: active.step });
+      try {
+        await git("finish", { id: job.id, step: active.step });
+      } catch (e) {
+        if (e.message !== "overlap") throw e;
+        return commit({
+          ...job,
+          status: "paused",
+          reason: "overlap",
+          active: null,
+          history: [
+            ...job.history,
+            { ...active, kind: "CONFLICT", text: answer.slice(0, 5000) },
+          ],
+        });
+      }
       const next = advance(current.current, answer);
       commit(next);
+      if (
+        next.status === "done" &&
+        next.repairs &&
+        read("memory:" + id)?.learn
+      ) {
+        const lesson = next.history.findLast(
+          (r) => r.role === "developer" && r.kind === "PASS",
+        );
+        if (lesson)
+          save(
+            "lessons:" + id,
+            [lesson.text.slice(0, 600), ...read("lessons:" + id, [])].slice(
+              0,
+              5,
+            ),
+          );
+      }
     });
   }, [
     job,
@@ -281,10 +397,15 @@ export function useTeam(p) {
   function stop() {
     act(async () => {
       commit({ ...job, status: "stopped", reason: "" });
-      if (active && !failures.includes(status) && status !== "completed") {
+      for (const target of [
+        job.peer,
+        active && !failures.includes(status) && status !== "completed"
+          ? active
+          : null,
+      ].filter(Boolean)) {
         const r = await p.interrupt({
           environmentId: env,
-          input: { threadId: active.id },
+          input: { threadId: target.id },
         });
         if (r._tag === "Failure") {
           commit({ ...job, status: "paused", reason: "stop" });
@@ -365,6 +486,10 @@ export function Team({ team, t, close }) {
     6: t("Tam ekip", "Full team"),
   };
   const reason = {
+    overlap: t(
+      "Dosya çakışması. Devam edersen tasarımcı son değişikliklerle yeniden çalışacak.",
+      "File overlap. Resume to rerun the designer on the latest changes.",
+    ),
     dirty: t(
       "Git çalışma alanında değişiklikler var. Önce kaydet veya sakla.",
       "Commit or stash local changes before starting.",
@@ -489,13 +614,48 @@ export function Team({ team, t, close }) {
               className: n === draft.mode ? "is-on" : "",
               "aria-pressed": draft.mode === n,
               onClick: () =>
-                set({ mode: n, limits: { ...limits, calls: n + 4 } }),
+                set({ mode: n, limits: { ...limits, calls: n + 8 } }),
               disabled: busy,
             },
             modesText[n],
             h("small", null, n + t(" ajan", " agents")),
           ),
         ),
+      ),
+    !job &&
+      box(
+        "gp-stack",
+        ...[
+          [
+            "parallel",
+            "Paralel analiz ve tam ekipte eşzamanlı geliştirme",
+            "Parallel analysis and full-team implementation",
+          ],
+          ["debate", "Ajan tartışması ve ortak karar", "Debate and consensus"],
+          [
+            "auto",
+            "Limitte uyumlu hesaba geç veya yenilenince devam et",
+            "Switch compatible accounts or resume after quota reset",
+          ],
+        ].map(([k, a, b]) =>
+          h(
+            "label",
+            { key: k },
+            h("input", {
+              type: "checkbox",
+              checked: !!draft[k],
+              onChange: (e) => set({ [k]: e.target.checked }),
+            }),
+            " ",
+            t(a, b),
+          ),
+        ),
+      ),
+    job?.peer &&
+      !finished &&
+      btn(
+        t("Paralel sohbet · ", "Parallel chat · ") + roleName(job.peer.role),
+        () => open(job.peer.id),
       ),
     !job
       ? h("textarea", {

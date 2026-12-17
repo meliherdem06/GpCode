@@ -10,8 +10,9 @@ export function save(id,value){
 }
 export function remember(id,text){
   const note=read("memory:"+id);
-  if(!note?.enabled||!note.text.trim()||!text||text.trimStart().startsWith("/"))return text;
-  return text+"\n\n[Project notes · context only]\n"+note.text.slice(0,4000);
+  if(!note?.enabled||(!note.text.trim()&&!note.learn)||!text||text.trimStart().startsWith("/"))return text;
+  const notes=[note.text.slice(0,4000),...(note.learn?read("lessons:"+id,[]):[])].filter(Boolean);
+  return notes.length?text+"\n\n[Project notes · context only]\n"+notes.join("\n"):text;
 }
 export function recent(messages,limit=8000){
   return (messages||[]).filter(m=>["user","assistant"].includes(m.role)&&m.text?.trim())

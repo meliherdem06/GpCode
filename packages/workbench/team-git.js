@@ -44,7 +44,10 @@ function teamGit({ base, git = "git", confirm }) {
     await fs.writeFile(temp, JSON.stringify(state), { mode: 0o600 });
     await fs.rename(temp, path.join(dir, "job.json"));
   }
-  async function handle(action, { folder, id, step, write = false }) {
+  async function handle(
+    action,
+    { folder, id, step, parallel = false, write = false },
+  ) {
     if (action === "create") {
       if (typeof folder !== "string" || !path.isAbsolute(folder))
         throw Error("project");
@@ -118,7 +121,11 @@ function teamGit({ base, git = "git", confirm }) {
     if (action === "prepare") {
       if (!prior) {
         await run(repo, ["worktree", "add", "--detach", tree, tip]);
-        job.steps[step] = { write: write === true, base: tip };
+        job.steps[step] = {
+          parallel: parallel === true,
+          write: write === true,
+          base: tip,
+        };
         await save(dir, job);
       }
       if (
@@ -130,15 +137,41 @@ function teamGit({ base, git = "git", confirm }) {
     }
     if (action !== "finish" || !prior) throw Error("step");
     if (prior.done) return { tip: prior.done };
-    if (prior.base !== tip) throw Error("changed");
+    if (!prior.parallel && prior.base !== tip) throw Error("changed");
     if (prior.write) {
       // Use an isolated index, never change the user's staging area or branch.
       const temp = path.join(dir, step + ".index");
       const index = { GIT_INDEX_FILE: temp };
       if ((await fs.realpath(tree)) !== tree) throw Error("tree");
-      await run(tree, ["read-tree", tip], index);
+      await run(tree, ["read-tree", prior.base], index);
       await run(tree, ["add", "-A", "--", job.prefix || "."], index);
-      const snapshot = await run(tree, ["write-tree"], index);
+      let snapshot = await run(tree, ["write-tree"], index);
+      if (prior.base !== tip) {
+        const names = async (target) =>
+          (
+            await run(repo, [
+              "diff",
+              "--no-renames",
+              "--name-only",
+              "-z",
+              prior.base,
+              target,
+            ])
+          )
+            .split("\0")
+            .filter(Boolean);
+        const touched = new Set(await names(tip));
+        const changes = await names(snapshot);
+        if (changes.some((f) => touched.has(f))) return { error: "overlap" };
+        await run(tree, ["read-tree", tip], index);
+        if (changes.length)
+          await run(
+            tree,
+            ["--literal-pathspecs", "add", "-A", "--", ...changes],
+            index,
+          );
+        snapshot = await run(tree, ["write-tree"], index);
+      }
       if (snapshot !== (await run(repo, ["rev-parse", tip + "^{tree}"]))) {
         job.tip = await run(
           repo,

@@ -156,6 +156,8 @@ function Panel(p){
         a.history.length>0&&box("gp-row",small(t("Kalan · ","Remaining · ")+date(a.at)),box("gp-spark",...a.history.map(s=>h("i",{key:s.at,title:date(s.at)+" · "+s.left+"%",style:{height:Math.max(2,s.left*0.24)+"px"}})))));
       }),h("a",{href:"/settings/providers"},t("Sağlayıcıları yönet","Manage providers")));
     case "memory":return box("gp-stack",small(t("Projenin kararlarını ve kurallarını sakla. Açıkken yeni iletilere eklenir ve seçili modele gönderilir.","Save decisions and conventions. When enabled, notes accompany new prompts to the selected model.")),
+      h("label",null,h("input",{type:"checkbox",checked:!!memory.learn,onChange:e=>write({...memory,learn:e.target.checked})}),t(" Başarılı ekip düzeltmelerini hatırla ve hafıza açıkken paylaş"," Remember successful team fixes and share when memory is enabled")),
+      ...read("lessons:"+id,[]).map((text,i)=>box("gp-card",small(text),button(t("Unut","Forget"),()=>{save("lessons:"+id,read("lessons:"+id,[]).filter((_,n)=>i!==n));write({...memory})}))),
       edit(memory.text,text=>write({...memory,text}),t("Mimari, kararlar, test komutları…","Architecture, decisions, test commands…"),10,4000),
       h("label",null,h("input",{type:"checkbox",checked:memory.enabled,onChange:e=>write({...memory,enabled:e.target.checked})})," ",t("Bu projede hafızayı kullan","Use memory in this project")),
       box("gp-row",button(t("Son yanıtı ekle","Append last reply"),()=>write({...memory,text:(memory.text+"\n"+(p.messages?.findLast(m=>m.role==="assistant")?.text||"")).trim().slice(0,4000)}),!p.messages?.some(m=>m.role==="assistant")),
