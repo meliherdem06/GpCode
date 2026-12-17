@@ -30,3 +30,16 @@ Sol panelden **Eklentiler**’i açın. **Codex** veya **Claude Code** sekmesini
 - Kataloglar sağlayıcının komut satırı aracından okunur. **Yenile** güncel listeyi tekrar okur. Eklenti paketleri GpCode yükleyicisine dahil edilmez.
 
 Kaynaklar [OpenAI eklentileri](https://github.com/openai/plugins), [Claude Code eklentileri](https://github.com/anthropics/claude-plugins-official) ve [Claude Code eklenti yönetimi](https://code.claude.com/docs/en/discover-plugins).
+
+## Ajan ekibi ve soru kartları · geliştirme dalı
+
+**Görev merkezi → Ajan ekibi** ekranında yerel ve temiz bir Git projesinde çalışın. Başlangıç için en az bir commit gerekir. Ekonomik mod geliştirici ve test uzmanını, Dengeli mod bunlara ek olarak yöneticiyi çalıştırır. Tam ekipte yönetici, mimar, geliştirici, tasarımcı, test uzmanı ve denetleyici sırayla görev alır. Aynı soruya bağımsız yanıtlar almak için Karşılaştır sekmesi korunur.
+
+- Her role farklı bir bağlı sağlayıcı ve model atanabilir. Otomatik seçim kalan kotaya ve model adındaki mini, flash, haiku gibi göstergelere bakar. Bu bir fiyat garantisi vermez.
+- İstek sınırı, ekibin başlattığı sohbetleri sayar. Tek bir sohbet sağlayıcıda birden fazla işlem üretebilir. Dolar sınırı, girdiğiniz tahmini istek fiyatıyla hesaplanır. Gerçek faturayı sınırlamaz. Bütçeyi 0 bırakmak parasal sınırı kapatır.
+- Ajanlar görev metnini, etkin proje notlarını ve son 10 raporun ilk 2.200 karakterini paylaşır. İki soru turu ve en çok iki otomatik düzeltme turu vardır. Test veya inceleme başarısızsa geliştiriciye geri dönülür ve test tekrarlanır. Sonuç doğrulanamazsa ekip bekler.
+- Duraklat sıradaki isteği bekletir. Durdur aktif isteğe kesme komutu gönderir. Uygulama yeniden açıldığında veya proje değiştirildiğinde aynı projeye dönüp Devam et düğmesine basın. Bekleyen izinler için ilgili sohbeti açın.
+- Her adım son aktarılan sürümden ayrı bir Git çalışma klasörü açar. Yalnızca geliştirici ve tasarımcının proje içindeki değişiklikleri sonraki adıma aktarılır. Bu klasörler güvenlik sanal alanı değildir. Ajanların araç izinlerini inceleyin. Ana projeye aktarım dosya listesi gösterildikten sonra ayrıca onay ister. Başlangıçtan sonra ana dalın ucu veya yerel dosyalar değişmişse aktarım durur.
+- Görev metni, yanıt özetleri ve durum cihazda saklanır. Çalışma klasörleri ve sohbetler yeni görev açıldığında da korunur ve disk alanı kullanır. Paylaşılmaması gereken gizli bilgileri eklemeyin.
+
+Çok sorulu kartlarda sol üstteki Geri düğmesi ilk sorudan sonra görünür. Sağdaki sayaçtan sorular arasında seçim yapabilirsiniz. Cevaplar aynı istek içinde korunur.

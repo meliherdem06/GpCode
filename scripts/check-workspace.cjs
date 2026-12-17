@@ -260,6 +260,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     await pinned.getByRole("button", { name: "Sabitlemeyi kaldır" }).click();
     await pinned.waitFor({ state: "hidden" });
     console.log("Compact pin and unpin passed");
+    await require("./check-team.cjs")(page,engine.origin);
   } finally {
     if (browser) await browser.close();
     engine?.stop();
