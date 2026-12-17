@@ -110,24 +110,28 @@ module.exports = async function checkTeam(page, origin) {
     };
     await open();
     const nav = dialog.locator("nav");
-    await nav.getByText("Sohbet sekmeleri").click();
-    await dialog.getByText("★", { exact: true }).click();
-    await page
-      .locator("[data-project-folder] [data-gp-icon='★']")
-      .first()
-      .waitFor({ timeout: 3000 });
-    await dialog.locator("select").selectOption("first");
-    await dialog.locator("select").selectOption("second");
-    await dialog.locator(".gp-tab").first().getByText("Yan yana").click();
-    await dialog.locator(".gp-chat").nth(1).waitFor();
-    await nav.getByText("Bakım ve geçmiş").click();
-    await nav.getByText("Sohbet sekmeleri").click();
-    assert.equal(await dialog.locator(".gp-chat").count(), 2);
-    await dialog.getByText("Tek görünüm").click();
-    await dialog.locator(".gp-tab").last().getByText("×").click();
-    assert.equal(await dialog.locator(".gp-tab").count(), 1);
+    await nav.getByText("Yan yana sohbet").click();
+    assert.equal(
+      await dialog.locator(".gp-tab, .gp-tabs, input[type=color]").count(),
+      0,
+    );
+    assert.equal(await nav.getByText("Sohbet sekmeleri").count(), 0);
+    assert.equal(await page.locator("[data-gp-icon]").count(), 0);
+    const left = dialog.getByLabel("Sol sohbet");
+    const right = dialog.getByLabel("Sağ sohbet seç");
+    await left.selectOption("first");
+    assert.equal(await right.locator('option[value="first"]').count(), 0);
+    await right.selectOption("second");
+    await dialog.getByText("first fixture").waitFor();
+    await dialog.getByText("second fixture").waitFor();
+    await right.selectOption("");
+    assert.equal(await dialog.locator(".gp-chat").count(), 1);
+    await right.selectOption("second");
+    await dialog.getByText("second fixture").waitFor();
     await nav.getByText("Ajan ekibi").click();
-    console.log("Project icon, tabs, split, persistence and close passed");
+    console.log(
+      "Independent split chats without tabs or project badges passed",
+    );
     const panel = dialog.locator(".gp-team");
     const click = (text) => panel.getByText(text, { exact: true }).click();
     for (const [i, n] of [

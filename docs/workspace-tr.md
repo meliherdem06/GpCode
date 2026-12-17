@@ -21,6 +21,6 @@ Saatlik tarama, proje açıkken çalışır. Büyük dosyaları, derleme klasör
 
 Yerel geliştirme sunucunu başlat. Örneğin `http://localhost:5173` adresini girip **Önizle** düğmesine bas. **Öğe seç** ile sayfada bir öğeye tıkla. İstediğin değişikliği yazıp modeli seç. **Ajana gönder** seçiciyi ve açıklamanı yeni bir sohbete aktarır. Dev sunucusu otomatik yenilemeyi desteklemiyorsa değişikliklerden sonra **Yenile** düğmesini kullan. Önizleme yalnızca aynı kaynaktan istek yükler. Farklı porttaki API'ler için yerel sunucu üzerinden vekil yönlendirme gerekebilir.
 
-## Sohbet sekmeleri
+## Yan yana sohbet
 
-Buradan proje rengini ve simgesini seçebilirsin. **Sohbet aç** menüsünden mevcut sohbetlerini seç. İkinci bir sekmede **Yan yana** ile iki konuşmayı birlikte aç. Başlığa tıklayarak tüm araçların ve onayların bulunduğu ana sohbete geçebilirsin. Sekmeyi kapatmak konuşmayı silmez.
+Sol ve sağ menülerden aynı projenin iki farklı sohbetini seç. Sohbet başlığına tıklayarak tüm araçların ve onayların bulunduğu ana sohbete geçebilirsin.

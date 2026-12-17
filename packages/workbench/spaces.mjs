@@ -217,160 +217,46 @@ function Chat({ p, row, t, open, id, drafts }) {
 }
 export function Spaces({ p, id, t, all, open }) {
   const drafts = useRef(new Map());
-  const key = "tabs:" + id;
-  const [state, change] = useState(() =>
-    read(key, { tabs: [p.thread], left: p.thread }),
-  );
-  const get = (k) => all.find((r) => r.id === k);
-  const tabs = [...new Set(state.tabs.filter(get))],
-    left = get(state.left) || get(tabs[0]),
-    right = get(state.right);
-  function update(next) {
-    change(next);
-    save(key, next);
-  }
-  function select(k, split = false) {
-    if (!k) return;
-    const ids = [...new Set([...tabs, k])];
-    if (split && left && left.id !== k)
-      update({ tabs: ids, left: left.id, right: k });
-    else
-      update({
-        tabs: ids,
-        left: k,
-        right: right?.id === k ? left?.id : right?.id,
-      });
-  }
-  function close(k) {
-    const ids = tabs.filter((x) => x !== k);
-    update({
-      tabs: ids,
-      left: k === left?.id ? ids[0] : left?.id,
-      right: k === right?.id ? null : right?.id,
-    });
-  }
-  const pane = (row) => h(Chat, { p, key: row.id, row, t, open, id, drafts });
-  return box(
-    "gp-stack",
-    box(
-      "gp-row",
+  const [left, setLeft] = useState(p.thread);
+  const [right, setRight] = useState("");
+  const first =
+    all.find((r) => r.id === left) || all.find((r) => r.id !== right);
+  const second = all.find((r) => r.id === right);
+  function pane(row, other, change, label) {
+    return box(
+      "gp-stack",
       h(
         "select",
-        { value: "", onChange: (e) => select(e.target.value) },
-        h("option", { value: "" }, t("+ Sohbet aç", "+ Open chat")),
-        ...all.map((r) =>
-          h("option", { key: r.id, value: r.id }, r.title || r.id),
-        ),
-      ),
-      right &&
-        button(t("Tek görünüm", "Single view"), () =>
-          update({ ...state, right: null }),
-        ),
-    ),
-    box(
-      "gp-tabs",
-      ...tabs.map((k) =>
-        box(
-          "gp-tab",
-          button(
-            get(k).title || k,
-            () => select(k),
-            false,
-            left?.id === k ? "is-on" : "",
-          ),
-          button(t("Yan yana", "Split"), () => select(k, true), left?.id === k),
-          button("×", () => close(k)),
-        ),
-      ),
-    ),
-    !left && h("small", null, t("Bir sohbet aç.", "Open a conversation.")),
-    box(
-      "gp-columns",
-      left && pane(left),
-      right && right !== left && pane(right),
-    ),
-  );
-}
-const symbols = ["◆", "★", "●", "▲", "✦", "⬢", "♥", "⚡"];
-function paint() {
-  for (const el of document.querySelectorAll("[data-project-folder]")) {
-    const span = el.firstElementChild;
-    if (!span) continue;
-    const style = read("badge:" + el.dataset.projectFolder);
-    if (
-      style &&
-      symbols.includes(style.icon) &&
-      /^#[0-9a-f]{6}$/i.test(style.color)
-    ) {
-      el.style.setProperty("--gp-color", style.color);
-      span.dataset.gpIcon = style.icon;
-    } else {
-      el.style.removeProperty("--gp-color");
-      delete span.dataset.gpIcon;
-    }
-  }
-}
-let scheduled = false;
-const observer = new MutationObserver((changes) => {
-  if (
-    !scheduled &&
-    changes.some(
-      (c) =>
-        c.type === "attributes" ||
-        [...c.addedNodes].some(
-          (n) =>
-            n.nodeType === 1 &&
-            (n.matches("[data-project-folder]") ||
-              n.querySelector("[data-project-folder]")),
-        ),
-    )
-  ) {
-    scheduled = true;
-    requestAnimationFrame(() => {
-      scheduled = false;
-      paint();
-    });
-  }
-});
-observer.observe(document.documentElement, {
-  childList: true,
-  subtree: true,
-  attributes: true,
-  attributeFilter: ["data-project-folder"],
-});
-paint();
-export function Badge({ p, t }) {
-  const key = "badge:" + p.env + ":" + p.project?.workspaceRoot;
-  const [value, set] = useState(() => read(key));
-  function change(next) {
-    save(key, next);
-    set(next);
-    paint();
-  }
-  const color = value?.color || "#5495ed",
-    icon = value?.icon || "◆";
-  return box(
-    "gp-row",
-    h("b", null, t("Proje simgesi", "Project icon")),
-    h("input", {
-      type: "color",
-      "aria-label": t("Proje rengi", "Project color"),
-      value: color,
-      onChange: (e) => change({ icon, color: e.target.value }),
-    }),
-    ...symbols.map((s) =>
-      h(
-        "button",
         {
-          type: "button",
-          key: s,
-          style: { color },
-          className: value?.icon === s ? "is-on" : "",
-          onClick: () => change({ icon: s, color }),
+          "aria-label": label,
+          value: row?.id || "",
+          onChange: (e) => change(e.target.value),
         },
-        s,
+        h("option", { value: "", disabled: change === setLeft }, label),
+        ...all
+          .filter((r) => r.id !== other?.id)
+          .map((r) => h("option", { key: r.id, value: r.id }, r.title || r.id)),
       ),
+      row && h(Chat, { p, key: row.id, row, t, open, id, drafts }),
+    );
+  }
+  if (!all.length)
+    return h(
+      "small",
+      null,
+      t(
+        "Bu projede henüz sohbet yok.",
+        "No conversations in this project yet.",
+      ),
+    );
+  return box(
+    "gp-columns gp-split",
+    pane(first, second, setLeft, t("Sol sohbet", "Left conversation")),
+    pane(
+      second,
+      first,
+      setRight,
+      t("Sağ sohbet seç", "Choose right conversation"),
     ),
-    button(t("Sıfırla", "Reset"), () => change(null)),
   );
 }

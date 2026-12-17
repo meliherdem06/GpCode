@@ -175,7 +175,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     await nav.getByText("Görev merkezi",{exact:true}).click();
     const studio=page.locator("dialog.gp-studio[open]");
     await studio.waitFor({timeout:8000});
-    for(const name of ["Sohbet sekmeleri","Canlı önizleme","Bakım ve geçmiş","Hesaplar","Proje hafızası","Karşılaştır","Ajan ekibi","Sohbet taşı","Hata düzelt","Proje haritası","Geri al","Görev merkezi"]){
+    for(const name of ["Yan yana sohbet","Canlı önizleme","Bakım ve geçmiş","Hesaplar","Proje hafızası","Karşılaştır","Ajan ekibi","Sohbet taşı","Hata düzelt","Proje haritası","Geri al","Görev merkezi"]){
       await studio.locator("nav").getByText(name,{exact:true}).click({timeout:3000});
       await studio.locator("h2").filter({hasText:name}).waitFor({timeout:3000});
     }
