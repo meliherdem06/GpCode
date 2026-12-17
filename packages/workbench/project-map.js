@@ -64,9 +64,17 @@ async function projectMap(root,cache=new Map(),git="git") {
   for(const key of cache.keys())if(!paths.has(key))cache.delete(key);
   let dirty=null;
   try {
-    const {stdout}=await run(git,["--no-optional-locks","-c","core.fsmonitor=false","status","--porcelain=v1","--no-renames","-z","--untracked-files=all","--","."],
-      {cwd:root,timeout:5000,windowsHide:true,maxBuffer:2000000});
-    dirty=stdout.split("\0").filter(Boolean).map(s=>s.slice(3)).filter(p=>paths.has(p));
+    // Porcelain v1 returns repository-relative paths even with a "." pathspec.
+    const options={cwd:root,timeout:5000,windowsHide:true,maxBuffer:2000000};
+    const args=["--no-optional-locks","-c","core.fsmonitor=false"];
+    const {stdout:base}=await run(git,[...args,"rev-parse","--show-prefix"],options);
+    const prefix=base.replace(/\r?\n$/,"");
+    const {stdout}=await run(git,[...args,"status","--porcelain=v1","--no-renames","-z","--untracked-files=all","--","."],options);
+    dirty=stdout.split("\0").filter(Boolean)
+      .map(record=>record.slice(3))
+      .filter(name=>name.startsWith(prefix))
+      .map(name=>name.slice(prefix.length))
+      .filter(name=>paths.has(name));
   }catch{}
   return {names:[...paths],edges:graph(files),dirty,truncated,skipped};
 }

@@ -65,3 +65,29 @@ test("project map follows source imports, excludes dependencies and drops delete
   assert.deepEqual((await projectMap(root,cache)).edges,[]);
   assert.equal(cache.size,1);
 });
+
+test("project map matches Git changes relative to the opened folder, including nested paths", async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "gp-map-git-"));
+  t.after(() => fs.rm(root, {recursive:true, force:true, maxRetries:5}));
+  const git = (...args) => require("node:child_process").execFileSync("git", args, {
+    cwd:root, windowsHide:true,
+  });
+  const folder = "apps/web ui";
+  const project = path.join(root, folder);
+  await fs.mkdir(path.join(project, folder), {recursive:true});
+  git("init", "-q", "--template=");
+  for (const name of ["main.ts", "stage.ts", folder+"/main.ts", "clean.ts"]) {
+    await fs.writeFile(path.join(project,name), "export default 1;\n");
+  }
+  git("add", ".");
+  git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--no-gpg-sign", "-qm", "baseline");
+  await fs.writeFile(path.join(project,"main.ts"), "export default 2;\n");
+  await fs.writeFile(path.join(project,"stage.ts"), "export default 3;\n");
+  git("add", folder+"/stage.ts");
+  await fs.writeFile(path.join(project,"new file.ts"), "");
+  await fs.writeFile(path.join(root,"outside.ts"), "");
+  const changed = ["main.ts", "new file.ts", "stage.ts"];
+  assert.deepEqual((await projectMap(project)).dirty.sort(), changed);
+  assert.deepEqual((await projectMap(root)).dirty.sort(),
+    [...changed.map(name => folder+"/"+name), "outside.ts"].sort());
+});
