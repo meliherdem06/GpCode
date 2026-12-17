@@ -88,7 +88,7 @@ function patchClient(client) {
     about = false,
     privacy = false;
   fs.copyFileSync(path.join(__dirname,"plugin-panel.mjs"),path.join(assets,"gp-plugins.js"));
-  for (const [file,output] of [["team.mjs","gp-team.js"],["team-core.mjs","gp-team-core.js"],["questions.mjs","gp-questions.js"],["studio.mjs","gp-studio.js"],["studio-core.mjs","gp-studio-core.js"],["studio.css","gp-studio.css"]])
+  for (const [file,output] of [["tools.mjs","gp-tools.js"],["team.mjs","gp-team.js"],["team-core.mjs","gp-team-core.js"],["questions.mjs","gp-questions.js"],["studio.mjs","gp-studio.js"],["studio-core.mjs","gp-studio-core.js"],["studio.css","gp-studio.css"]])
     fs.copyFileSync(path.join(__dirname,file),path.join(assets,output));
   let toolsPatched = false;
   let linkPatches = 0;

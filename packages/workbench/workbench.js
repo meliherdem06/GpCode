@@ -421,18 +421,22 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const authorizedProjects=new Set();
   const teamGit=require("./team-git").teamGit({
     base:opts.base,
     git:windows?path.join(opts.resources,"tools/git/cmd/git.exe"):"git",
     confirm:async(action,root,files=[])=>{
       const t=(tr,en)=>turkish?tr:en;
-      const apply=action==="apply";
-      const label=apply?t("Değişiklikleri uygula","Apply changes"):t("Ekibi başlat","Start team");
-      const detail=apply?files.slice(0,40).join("\n"):t(
+      const readOnly=["history","changes","audit","cleanup","candidates","restore"].includes(action);
+      if(readOnly&&authorizedProjects.has(root))return true;
+      const apply=action==="apply"||action==="remove"||action==="restoreFiles";
+      const label=readOnly?t("Proje dosyalarını ve geçmişini incele","Inspect project files and history"):action==="remove"?t("Temiz çalışma klasörlerini sil","Delete clean worktrees"):action==="restoreFiles"?t("Dosyaları geri yükle","Restore files"):apply?t("Değişiklikleri uygula","Apply changes"):t("Ekibi başlat","Start team");
+      const detail=readOnly?t("Bu oturumda yerel bakım ve Git geçmişi erişimine izin ver.","Allow local maintenance and Git history access for this session."):apply?files.slice(0,40).join("\n"):t(
         "Ajanlar ayrı Git çalışma klasörlerinde çalışır. Görev, proje notları ve ajan yanıtları seçtiğin modellerle paylaşılır. Klasörler ve görev geçmişi cihazda saklanır.",
         "Agents use separate Git worktrees. The task, notes and responses are shared with selected models. Worktrees and history stay on this device.");
       const {response}=await dialog.showMessageBox(win,{type:"warning",message:label+" · "+root,detail,
         buttons:[t("Vazgeç","Cancel"),label],defaultId:0,cancelId:0});
+      if(readOnly&&response===1)authorizedProjects.add(root);
       return response===1&&!win.isDestroyed();
     }
   });

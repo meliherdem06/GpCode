@@ -1,3 +1,4 @@
+import {useMaintenance,Tools} from "./gp-tools.js";
 import {useTeam,Team} from "./gp-team.js";
 import {i as toModule} from "./rolldown-runtime-9C0vUP4u.js";
 import {Rz as loadReact} from "./diffRendering-C4CKImKg.js";
@@ -11,6 +12,7 @@ const empty=text=>box("gp-empty",text);
 const edit=(value,set,placeholder,rows=5,maxLength=10000)=>h("textarea",{value,onChange:e=>set(e.target.value),placeholder,rows,maxLength});
 const date=x=>x&&Number.isFinite(+new Date(x))?new Date(x).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
 const tabs=[
+  ["tools","Bakım ve geçmiş","Maintenance"],
   ["tasks","Görev merkezi","Task center"],["accounts","Hesaplar","Accounts"],["memory","Proje hafızası","Project memory"],
   ["compare","Karşılaştır","Compare"],["team","Ajan ekibi","Agent team"],["move","Sohbet taşı","Transfer chat"],
   ["fix","Hata düzelt","Fix error"],["map","Proje haritası","Project map"],["undo","Geri al","Undo"],
@@ -61,7 +63,7 @@ function Result({item,setup,env,thread,t,onAnswer}){
     h("pre",null,String(answer||thread?.latestRun?.error?.message||thread?.latestRun?.status||t("Başlatılıyor…","Starting…"))));
 }
 export function Studio(props){
-  const team=useTeam(props);
+  const team=useTeam(props),maintenance=useMaintenance(props);
   const [open,setOpen]=useState(false),[tab,setTab]=useState("tasks");
   const dialog=useRef(null);
   useEffect(()=>{
@@ -75,7 +77,7 @@ export function Studio(props){
   if(!open)return null;
   return h("dialog",{ref:dialog,className:"gp-studio",onClose:()=>setOpen(false),onKeyDown:e=>e.stopPropagation(),
     onClick:e=>{if(e.target===dialog.current)dialog.current.close();}},
-    h(Panel,{...props,team,tab,setTab,close:()=>dialog.current?.close()}));
+    h(Panel,{...props,team,maintenance,tab,setTab,close:()=>dialog.current?.close()}));
 }
 function Panel(p){
   const {project,thread,entries,tab,setTab,close,env}=p;
@@ -127,6 +129,7 @@ function Panel(p){
   });
   function view(){
     switch(tab){
+    case "tools":return h(Tools,{maintenance:p.maintenance,t});
     case "team":return h(Team,{team:p.team,t,close});
     case "tasks":{
       const visible=all.filter(r=>((r.title||"")+" "+(r.latestRun?.status||"")).toLowerCase().includes(filter.toLowerCase()));

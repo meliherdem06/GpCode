@@ -46,8 +46,29 @@ function teamGit({ base, git = "git", confirm }) {
   }
   async function handle(
     action,
-    { folder, id, step, parallel = false, write = false },
+    { folder, id, step, sha, parallel = false, write = false },
   ) {
+    if (
+      [
+        "history",
+        "changes",
+        "restore",
+        "audit",
+        "cleanup",
+        "candidates",
+      ].includes(action)
+    )
+      return require("./project-tools").tools({
+        action,
+        folder,
+        sha,
+        run,
+        confirm,
+        store,
+        valid,
+        head,
+        clean,
+      });
     if (action === "create") {
       if (typeof folder !== "string" || !path.isAbsolute(folder))
         throw Error("project");

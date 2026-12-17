@@ -149,3 +149,32 @@ test("parallel writers combine disjoint edits and stop on overlap",async t=>{
  assert.equal(await fs.readFile(path.join(root,"a.txt"),"utf8"),tasks[0].step);
  assert.equal(await fs.readFile(path.join(root,"b.txt"),"utf8"),tasks[1].step);
 });
+test("history restores only a clean project after approval; audit flags references",async t=>{
+ const {root:folder,start,base}=await repo(t),call=start(),data={folder};
+ const sha=(await call("history",data)).commits[0].hash;
+ await fs.writeFile(path.join(folder,"package.json"),'{"dependencies":{"unused":"1"}}');
+ assert.deepEqual((await call("audit",data)).unused,["unused"]);
+ assert.equal((await call("restore",{folder,sha:"--help"})).error,"project");
+ const git=(...args)=>require("node:child_process").execFileSync("git",args,{cwd:folder});
+ git("add",".");git("-c","user.name=Test","-c","user.email=test@example.com","commit","--no-gpg-sign","-qm","new");
+ const deny=teamGit({base,confirm:async a=>a!=="restoreFiles"});
+ assert.equal(await deny("restore",{folder,sha}),null);
+ await fs.writeFile(path.join(folder,"local"),"keep");
+ assert.equal((await call("restore",{folder,sha})).error,"dirty");
+ await fs.unlink(path.join(folder,"local"));
+ assert.deepEqual((await call("restore",{folder,sha})).restored,["D\tpackage.json"]);
+ assert.equal((await call("history",data)).commits.length,2);
+});
+test("cleanup keeps changed trees and removes only clean applied ones",async t=>{
+ const {root:folder,start}=await repo(t),call=start(),{id}=await call("create",{folder});
+ for(const write of [true,false]){
+   const data={id,step:randomUUID(),write};
+   const {tree}=await call("prepare",data);
+   if(write)await fs.writeFile(path.join(tree,"a.txt"),"new");
+   await call("finish",data);
+ }
+ assert.deepEqual((await call("candidates",{folder})).trees,[]);
+ await call("apply",{id});
+ assert.equal((await call("cleanup",{folder})).removed.length,1);
+ assert.equal((await call("candidates",{folder})).trees.length,0);
+});
