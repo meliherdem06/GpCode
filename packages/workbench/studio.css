@@ -74,3 +74,19 @@ dialog.gp-studio{
 .gp-team h3,.gp-team p{overflow-wrap:anywhere}
 .gp-team details:not([open])>*:not(summary){display:none}
 @media(max-width:690px){.gp-team .gp-assignment,.gp-team .gp-cost{grid-template-columns:1fr}}
+dialog.gp-studio:has(.gp-preview,.gp-tabs){width:94vw;height:90vh}
+.gp-studio .gp-tabs,.gp-studio .gp-tab{display:flex;align-items:center;gap:3px}
+.gp-studio .gp-tabs{overflow:auto;padding-bottom:6px;gap:10px}
+.gp-studio .gp-tab{background:var(--wash);border-radius:12px;padding:3px;flex:none}
+.gp-studio .gp-tab button,.gp-studio .gp-chat>button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:25vw}
+.gp-studio .gp-chat{display:flex;flex-direction:column;gap:10px;background:var(--wash);padding:12px;border-radius:14px;height:clamp(280px,51vh,780px)}
+.gp-studio .gp-chat>div{flex:1;overflow:auto;min-height:0}
+.gp-chat article{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;margin:5px 0}
+.gp-chat article.mine{margin-left:10%;background:var(--wash);border-radius:12px}
+.gp-studio .gp-preview{display:grid;grid-template-columns:minmax(156px,24%) 1fr;gap:18px;flex:1;min-height:220px}
+.gp-preview>.gp-stack{min-height:0;overflow:auto}
+.gp-studio .gp-canvas{display:grid;place-items:center;min-width:0;background:var(--wash);border:1px dashed var(--line)}
+dialog.gp-studio input[type=color]:not([type=checkbox]){width:42px;height:32px;padding:2px;cursor:pointer}
+[data-app-sidebar] [data-project-folder]>span[data-gp-icon]:first-child{background:none;mask:none;color:var(--gp-color);line-height:16px;text-align:center}
+[data-gp-icon]::before{content:attr(data-gp-icon)}
+[data-app-sidebar] [data-project-folder]:has([data-gp-icon])>span:nth-child(2){color:var(--gp-color)}

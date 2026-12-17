@@ -1,3 +1,4 @@
+import {Badge,Spaces,Preview} from "./gp-spaces.js";
 import {useMaintenance,Tools} from "./gp-tools.js";
 import {useTeam,Team} from "./gp-team.js";
 import {i as toModule} from "./rolldown-runtime-9C0vUP4u.js";
@@ -12,6 +13,7 @@ const empty=text=>box("gp-empty",text);
 const edit=(value,set,placeholder,rows=5,maxLength=10000)=>h("textarea",{value,onChange:e=>set(e.target.value),placeholder,rows,maxLength});
 const date=x=>x&&Number.isFinite(+new Date(x))?new Date(x).toLocaleString(undefined,{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
 const tabs=[
+  ["spaces","Sohbet sekmeleri","Chat tabs"],["preview","Canlı önizleme","Live preview"],
   ["tools","Bakım ve geçmiş","Maintenance"],
   ["tasks","Görev merkezi","Task center"],["accounts","Hesaplar","Accounts"],["memory","Proje hafızası","Project memory"],
   ["compare","Karşılaştır","Compare"],["team","Ajan ekibi","Agent team"],["move","Sohbet taşı","Transfer chat"],
@@ -129,6 +131,8 @@ function Panel(p){
   });
   function view(){
     switch(tab){
+    case "spaces":return box("gp-stack",h(Badge,{p,t}),h(Spaces,{p,id,t,all,open:k=>{close();setup.navigate(env,k)}}));
+    case "preview":return h(Preview,{id,t,model:select(target,choose),disabled:busy||!resolve(target),send:text=>openRun(text,t("Görsel düzenleme","Visual edit"))});
     case "tools":return h(Tools,{maintenance:p.maintenance,t});
     case "team":return h(Team,{team:p.team,t,close});
     case "tasks":{

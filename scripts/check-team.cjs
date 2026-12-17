@@ -4,7 +4,10 @@ const assert = require("node:assert/strict");
 const fixture = `
 function useFixture(props){
   const [result,update]=useState(()=>JSON.parse(sessionStorage.getItem("test-turn")||"null"));
-  const entries=["mini","large"].map((slug,i)=>({instanceId:"test-"+i,enabled:true,status:"ready",isAvailable:true,models:[{slug}]}));
+  const [batch,setBatch]=useState([]);
+  const [used,quota]=useState(10);
+  window.setTestUsage=quota;
+  const entries=["mini","large"].map((slug,i)=>({instanceId:"test-"+i,enabled:true,status:"ready",isAvailable:true,snapshot:{usageLimits:{checkedAt:new Date().toISOString(),windows:[{usedPercent:used}]}},models:[{slug}]}));
   window.gpWorkspace.teamGit=window.testTeamGit;
   window.finishTest=text=>{
     const next={...result,status:"completed",text};
@@ -12,13 +15,18 @@ function useFixture(props){
   };
   return {...props,entries,project:{...props.project,workspaceRoot:"demo"},
     start:async({input})=>{
+      if(input.message.text.includes("parallel-fixture")){
+        const turn={id:input.threadId,input,status:"completed",text:"PASS report-"+input.threadId};
+        window.batchTurns=[...(window.batchTurns||[]),turn];
+        setBatch(rows=>[...rows,turn]);return {_tag:"Success"}
+      }
       const next={id:input.threadId,text:"",input,status:"running"};
       sessionStorage.setItem("test-turn",JSON.stringify(next));
       update(next);return {_tag:"Success"};
     },
     interrupt:async()=>{sessionStorage.setItem("test-stop","yes");return {_tag:"Success"}},
-    setup:()=>({threads:result?[{id:result.id,environmentId:props.env,latestRun:{status:result.status}}]:[],
-      detail:ref=>ref&&result&&ref.threadId===result.id?{projection:{runs:[{status:result.status}],messages:[{role:"assistant",text:result.text}]}}:null,
+    setup:()=>({threads:batch.length?batch.map(r=>({id:r.id,environmentId:props.env,latestRun:{status:r.status}})):result?[{id:result.id,environmentId:props.env,latestRun:{status:result.status}}]:[],
+      detail:ref=>ref&&batch.some(r=>r.id===ref.threadId)?{projection:{runs:[{status:"completed"}],messages:[{role:"assistant",text:"PASS report-"+ref.threadId}]}}:ref&&result&&ref.threadId===result.id?{projection:{runs:[{status:result.status}],messages:[{role:"assistant",text:result.text}]}}:null,
       newId:()=>crypto.randomUUID(),messageId:()=>crypto.randomUUID()})};
 }
 function TestQuestions(){
@@ -71,11 +79,15 @@ module.exports = async function checkTeam(page, origin) {
     await page.route("**/assets/gp-studio.js", async (route) => {
       const response = await route.fetch();
       const source = (await response.text())
+        .replace(
+          "h(Spaces,{p,id,t,all,",
+          `h(Spaces,{p:{...p,setup:()=>({detail:ref=>({projection:{messages:[{role:"assistant",text:ref.threadId+" fixture"}]}})})},id,t,all:[{id:"first",title:"First"},{id:"second",title:"Second"}],`,
+        )
         .replace("useTeam(props)", "useTeam(useFixture(props))")
         .replace("if(!open)return null;", "if(!open)return h(TestQuestions);");
       await route.fulfill({ response, body: source + "\n" + fixture });
     });
-    page.setDefaultTimeout(12000);
+    page.setDefaultTimeout(30000);
     await page.goto(origin + "/");
     const q = page.locator("#fixture-question");
     await q.getByText("Soru 1", { exact: true }).waitFor();
@@ -97,6 +109,25 @@ module.exports = async function checkTeam(page, origin) {
       await dialog.getByText("Ajan ekibi", { exact: true }).click();
     };
     await open();
+    const nav = dialog.locator("nav");
+    await nav.getByText("Sohbet sekmeleri").click();
+    await dialog.getByText("★", { exact: true }).click();
+    await page
+      .locator("[data-project-folder] [data-gp-icon='★']")
+      .first()
+      .waitFor({ timeout: 3000 });
+    await dialog.locator("select").selectOption("first");
+    await dialog.locator("select").selectOption("second");
+    await dialog.locator(".gp-tab").first().getByText("Yan yana").click();
+    await dialog.locator(".gp-chat").nth(1).waitFor();
+    await nav.getByText("Bakım ve geçmiş").click();
+    await nav.getByText("Sohbet sekmeleri").click();
+    assert.equal(await dialog.locator(".gp-chat").count(), 2);
+    await dialog.getByText("Tek görünüm").click();
+    await dialog.locator(".gp-tab").last().getByText("×").click();
+    assert.equal(await dialog.locator(".gp-tab").count(), 1);
+    await nav.getByText("Ajan ekibi").click();
+    console.log("Project icon, tabs, split, persistence and close passed");
     const panel = dialog.locator(".gp-team");
     const click = (text) => panel.getByText(text, { exact: true }).click();
     for (const [i, n] of [
@@ -171,6 +202,42 @@ module.exports = async function checkTeam(page, origin) {
     await click("Durdur");
     await page.waitForFunction(
       () => sessionStorage.getItem("test-stop") === "yes",
+    );
+    page.once("dialog", (d) => d.accept());
+    await click("Yeni ekip görevi");
+    await panel.getByText("Tam ekip", { exact: false }).first().click();
+    await panel
+      .getByText("Paralel analiz", { exact: false })
+      .locator("input")
+      .check();
+    await panel
+      .getByText("Ajan tartışması", { exact: false })
+      .locator("input")
+      .check();
+    await panel
+      .getByText("Limitte uyumlu", { exact: false })
+      .locator("input")
+      .check();
+    await page.evaluate(() => window.setTestUsage(100));
+    await panel.locator("textarea").fill("parallel-fixture");
+    await click("Ekibi başlat");
+    await panel.getByText("Hesabın limiti doldu.", { exact: false }).waitFor();
+    assert.equal(await page.evaluate(() => window.batchTurns?.length || 0), 0);
+    await page.evaluate(() => window.setTestUsage(5));
+    await page.waitForFunction(() => window.batchTurns?.length === 10);
+    await panel.getByText("Değişen dosyaları göster").waitFor();
+    const turns = await page.evaluate(() => window.batchTurns);
+    for (const i of [0, 6]) {
+      const a = turns[i],
+        b = turns[i + 1],
+        next = turns[i + 2];
+      assert.notEqual(file(a), file(b));
+      assert.ok(!b.input.message.text.includes("report-" + a.id));
+      assert.ok(next.input.message.text.includes("report-" + a.id));
+      assert.ok(next.input.message.text.includes("report-" + b.id));
+    }
+    console.log(
+      "Concurrent analysis, consensus and parallel implementation passed",
     );
     console.log(
       "Team modes, pause, restart, Git handoff, repair, retest, apply and interrupt passed",

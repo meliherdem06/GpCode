@@ -421,6 +421,12 @@ async function launch(opts) {
     win.setTitle("GpCode");
   });
   const { trustedFrame, openWebLink } = require("./external");
+  const preview=require("./preview").previewService(win,()=>engine?.origin);
+  ipcMain.handle("gp:preview",(event,action,data)=>{
+    if(!trustedFrame(event,web,engine?.origin))throw Error("Forbidden");
+    return preview(action,data);
+  });
+  win.once("closed",()=>ipcMain.removeHandler("gp:preview"));
   const authorizedProjects=new Set();
   const teamGit=require("./team-git").teamGit({
     base:opts.base,

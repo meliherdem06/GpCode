@@ -124,57 +124,102 @@ test("no changes applied over local edits; reject traversal and dirty projects",
   assert.equal((await request("apply", { id })).error, "changed");
   assert.equal(await fs.readFile(path.join(root, "a.txt"), "utf8"), "local");
 });
-test("parallel reports feed debate and consensus before implementation",async()=>{
- const {newJob,advance,promptFor,writer}=await core;
- let j=newJob({mode:6,task:"build",parallel:true,debate:true});
- for(const report of ["proposal","risks","objections","decision"]){
-   assert.equal(writer(j.queue[0]),false);
-   j=advance(j,"PASS "+report);
-   assert.match(promptFor(j),new RegExp(report));
- }
- assert.equal(j.queue[2].pair,true);
+test("parallel reports feed debate and consensus before implementation", async () => {
+  const { newJob, advance, promptFor, writer } = await core;
+  let j = newJob({ mode: 6, task: "build", parallel: true, debate: true });
+  for (const report of ["proposal", "risks", "objections", "decision"]) {
+    assert.equal(writer(j.queue[0]), false);
+    j = advance(j, "PASS " + report);
+    assert.match(promptFor(j), new RegExp(report));
+  }
+  assert.equal(j.queue[2].pair, true);
 });
-test("parallel writers combine disjoint edits and stop on overlap",async t=>{
- const {root,start}=await repo(t),call=start(),{id}=await call("create",{folder:root});
- const tasks=[];
- for(const name of ["a.txt","b.txt","a.txt"]){
-   const data={id,step:randomUUID(),write:true,parallel:true};
-   const {tree}=await call("prepare",data);
-   await fs.writeFile(path.join(tree,name),data.step);
-   tasks.push(data);
- }
- for(const data of tasks.slice(0,2))assert.ok((await call("finish",data)).tip);
- assert.equal((await call("finish",tasks[2])).error,"overlap");
- assert.ok((await call("apply",{id})).applied);
- assert.equal(await fs.readFile(path.join(root,"a.txt"),"utf8"),tasks[0].step);
- assert.equal(await fs.readFile(path.join(root,"b.txt"),"utf8"),tasks[1].step);
+test("parallel writers combine disjoint edits and stop on overlap", async (t) => {
+  const { root, start } = await repo(t),
+    call = start(),
+    { id } = await call("create", { folder: root });
+  const tasks = [];
+  for (const name of ["a.txt", "b.txt", "a.txt"]) {
+    const data = { id, step: randomUUID(), write: true, parallel: true };
+    const { tree } = await call("prepare", data);
+    await fs.writeFile(path.join(tree, name), data.step);
+    tasks.push(data);
+  }
+  for (const data of tasks.slice(0, 2))
+    assert.ok((await call("finish", data)).tip);
+  assert.equal((await call("finish", tasks[2])).error, "overlap");
+  assert.ok((await call("apply", { id })).applied);
+  assert.equal(
+    await fs.readFile(path.join(root, "a.txt"), "utf8"),
+    tasks[0].step,
+  );
+  assert.equal(
+    await fs.readFile(path.join(root, "b.txt"), "utf8"),
+    tasks[1].step,
+  );
 });
-test("history restores only a clean project after approval; audit flags references",async t=>{
- const {root:folder,start,base}=await repo(t),call=start(),data={folder};
- const sha=(await call("history",data)).commits[0].hash;
- await fs.writeFile(path.join(folder,"package.json"),'{"dependencies":{"unused":"1"}}');
- assert.deepEqual((await call("audit",data)).unused,["unused"]);
- assert.equal((await call("restore",{folder,sha:"--help"})).error,"project");
- const git=(...args)=>require("node:child_process").execFileSync("git",args,{cwd:folder});
- git("add",".");git("-c","user.name=Test","-c","user.email=test@example.com","commit","--no-gpg-sign","-qm","new");
- const deny=teamGit({base,confirm:async a=>a!=="restoreFiles"});
- assert.equal(await deny("restore",{folder,sha}),null);
- await fs.writeFile(path.join(folder,"local"),"keep");
- assert.equal((await call("restore",{folder,sha})).error,"dirty");
- await fs.unlink(path.join(folder,"local"));
- assert.deepEqual((await call("restore",{folder,sha})).restored,["D\tpackage.json"]);
- assert.equal((await call("history",data)).commits.length,2);
+test("history restores only a clean project after approval; audit flags references", async (t) => {
+  const { root: folder, start, base } = await repo(t),
+    call = start(),
+    data = { folder };
+  const sha = (await call("history", data)).commits[0].hash;
+  await fs.writeFile(
+    path.join(folder, "package.json"),
+    '{"dependencies":{"unused":"1"}}',
+  );
+  assert.deepEqual((await call("audit", data)).unused, ["unused"]);
+  assert.equal(
+    (await call("restore", { folder, sha: "--help" })).error,
+    "project",
+  );
+  const git = (...args) =>
+    require("node:child_process").execFileSync("git", args, { cwd: folder });
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "--no-gpg-sign",
+    "-qm",
+    "new",
+  );
+  const deny = teamGit({ base, confirm: async (a) => a !== "restoreFiles" });
+  assert.equal(await deny("restore", { folder, sha }), null);
+  await fs.writeFile(path.join(folder, "local"), "keep");
+  assert.equal((await call("restore", { folder, sha })).error, "dirty");
+  await fs.unlink(path.join(folder, "local"));
+  assert.deepEqual((await call("restore", { folder, sha })).restored, [
+    "D\tpackage.json",
+  ]);
+  assert.equal((await call("history", data)).commits.length, 2);
 });
-test("cleanup keeps changed trees and removes only clean applied ones",async t=>{
- const {root:folder,start}=await repo(t),call=start(),{id}=await call("create",{folder});
- for(const write of [true,false]){
-   const data={id,step:randomUUID(),write};
-   const {tree}=await call("prepare",data);
-   if(write)await fs.writeFile(path.join(tree,"a.txt"),"new");
-   await call("finish",data);
- }
- assert.deepEqual((await call("candidates",{folder})).trees,[]);
- await call("apply",{id});
- assert.equal((await call("cleanup",{folder})).removed.length,1);
- assert.equal((await call("candidates",{folder})).trees.length,0);
+test("cleanup keeps changed trees and removes only clean applied ones", async (t) => {
+  const { root: folder, start } = await repo(t),
+    call = start(),
+    { id } = await call("create", { folder });
+  for (const write of [true, false]) {
+    const data = { id, step: randomUUID(), write };
+    const { tree } = await call("prepare", data);
+    if (write) await fs.writeFile(path.join(tree, "a.txt"), "new");
+    await call("finish", data);
+  }
+  assert.deepEqual((await call("candidates", { folder })).trees, []);
+  await call("apply", { id });
+  assert.equal((await call("cleanup", { folder })).removed.length, 1);
+  assert.equal((await call("candidates", { folder })).trees.length, 0);
+});
+test("local preview only accepts loopback HTTP apps on a separate port", () => {
+  const { localURL } = require("../../packages/workbench/preview");
+  const engine = "http://localhost:9000";
+  for (const url of [
+    "https://example.com:123",
+    "javascript:alert(1)",
+    "file:///tmp/foo",
+    "http://127.0.0.1:9000",
+    "http://me@localhost:3456",
+  ])
+    assert.throws(() => localURL(url, engine));
+  assert.equal(localURL("http://localhost:3456", engine).port, "3456");
 });

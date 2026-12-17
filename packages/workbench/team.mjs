@@ -835,8 +835,8 @@ export function Team({ team, t, close }) {
         "small",
         null,
         t(
-          "Temiz Git projesi gerekir. Ajanlar sırayla ayrı klasörlerde çalışır. En çok iki soru turu ve iki otomatik düzeltme yapılır. Projeyi değiştirirsen geri dönüp devam et.",
-          "Requires a clean repository. Agents work sequentially in separate worktrees, with up to two questions and two repair cycles. Return to this project to resume.",
+          "Temiz Git projesi gerekir. Ajanlar ayrı klasörlerde çalışır. En çok iki soru turu ve iki otomatik düzeltme yapılır. Projeyi değiştirirsen geri dönüp devam et.",
+          "Requires a clean repository. Agents work in separate worktrees, with up to two questions and two repair cycles. Return to this project to resume.",
         ),
       ),
     !models.length &&

@@ -175,20 +175,20 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), "gpcode-workspace-"));
     await nav.getByText("Görev merkezi",{exact:true}).click();
     const studio=page.locator("dialog.gp-studio[open]");
     await studio.waitFor({timeout:8000});
-    for(const name of ["Hesaplar","Proje hafızası","Karşılaştır","Ajan ekibi","Sohbet taşı","Hata düzelt","Proje haritası","Geri al","Görev merkezi"]){
+    for(const name of ["Sohbet sekmeleri","Canlı önizleme","Bakım ve geçmiş","Hesaplar","Proje hafızası","Karşılaştır","Ajan ekibi","Sohbet taşı","Hata düzelt","Proje haritası","Geri al","Görev merkezi"]){
       await studio.locator("nav").getByText(name,{exact:true}).click({timeout:3000});
       await studio.locator("h2").filter({hasText:name}).waitFor({timeout:3000});
     }
     await studio.locator("nav").getByText("Proje hafızası").click();
     await studio.locator("textarea").fill("GpCode 2.0 fixture");
-    await studio.locator("input").check();
+    await studio.getByRole("checkbox",{name:"Bu projede hafızayı kullan"}).check();
     await studio.getByText("Kaydet",{exact:true}).click();
     await studio.getByText("Kaydedildi",{exact:true}).waitFor();
     await page.keyboard.press("Escape");
     await nav.getByText("Görev merkezi",{exact:true}).click();
     assert.equal(await studio.locator("textarea").inputValue(),"GpCode 2.0 fixture");
     await page.keyboard.press("Escape");
-    console.log("Nine task center tabs and project memory passed");
+    console.log("Twelve task center tabs and project memory passed");
     await nav.locator(".gp-brand").click();
     await nav.getByText("Proje ekle", { exact: true }).waitFor();
     await page.keyboard.press("Escape");
